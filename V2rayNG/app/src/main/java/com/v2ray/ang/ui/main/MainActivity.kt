@@ -135,19 +135,11 @@ class MainActivity : HelperBaseComponentActivity() {
 
     private fun navigateTo(destination: MainDestination) {
         val intent = when (destination) {
-            MainDestination.Speed -> {
-                mainViewModel.onAction(MainAction.UpdateSubscriptions)
-                return
-            }
             MainDestination.Subscriptions -> Intent(this, SubSettingActivity::class.java)
             MainDestination.PerAppProxy -> Intent(this, PerAppProxyActivity::class.java)
             MainDestination.Routing -> Intent(this, RoutingSettingActivity::class.java)
             MainDestination.UserAssets -> Intent(this, UserAssetActivity::class.java)
             MainDestination.Settings -> Intent(this, SettingsActivity::class.java)
-            MainDestination.IgnoreSubscriptionDomain -> {
-                mainViewModel.onAction(MainAction.ToggleSubscriptionDomainRestriction)
-                return
-            }
             MainDestination.AboutUs -> Intent(this, AboutDarfanetActivity::class.java)
         }
         settingsActivityLauncher.launch(intent)

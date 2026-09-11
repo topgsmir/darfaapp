@@ -31,6 +31,7 @@ private enum class ImportMenuAction(@StringRes val labelRes: Int, val action: Ma
 }
 
 enum class MainMoreMenuAction(@StringRes val labelRes: Int) {
+    IgnoreSubscriptionDomain(R.string.title_ignore_subscription_domain),
     RestartService(R.string.title_service_restart),
     DeleteAll(R.string.title_del_all_config),
     DeleteDuplicate(R.string.title_del_duplicate_config),
@@ -69,9 +70,17 @@ fun ImportMenuContent(onAction: (MainAction) -> Unit) = AppDropdownMenuItems(
 )
 
 @Composable
-fun MoreMenuContent(onSelected: (MainMoreMenuAction) -> Unit) {
+fun MoreMenuContent(
+    ignoreSubscriptionDomainRestriction: Boolean,
+    onSelected: (MainMoreMenuAction) -> Unit
+) {
     MainMoreMenuAction.entries.forEach { action ->
         val textColor = when (action) {
+            MainMoreMenuAction.IgnoreSubscriptionDomain -> if (ignoreSubscriptionDomainRestriction) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            }
             MainMoreMenuAction.TestAllRealPing -> Color(0xFF2E7D32)
             MainMoreMenuAction.UpdateSubscriptions -> MaterialTheme.colorScheme.error
             else -> MaterialTheme.colorScheme.onSurface

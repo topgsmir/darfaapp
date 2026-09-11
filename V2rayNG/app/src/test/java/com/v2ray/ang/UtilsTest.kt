@@ -14,6 +14,11 @@ import org.junit.Test
 class UtilsTest {
 
     @Test
+    fun test_darfanetBuildUsesXrayPorts() {
+        assertTrue(Utils.isXray())
+    }
+
+    @Test
     fun test_parseInt() {
         assertEquals(Utils.parseInt("1234"), 1234)
     }

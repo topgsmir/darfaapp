@@ -31,18 +31,15 @@ import com.v2ray.ang.ui.compose.AppDivider
 import com.v2ray.ang.ui.compose.verticalScrollbar
 
 enum class MainDestination(@DrawableRes val iconRes: Int, @StringRes val labelRes: Int) {
-    Speed(R.drawable.ic_cloud_download_24dp, R.string.title_speed),
     Subscriptions(R.drawable.ic_subscriptions_24dp, R.string.title_sub_setting),
     PerAppProxy(R.drawable.ic_per_apps_24dp, R.string.per_app_proxy_settings),
     Routing(R.drawable.ic_routing_24dp, R.string.routing_settings_title),
     UserAssets(R.drawable.ic_file_24dp, R.string.title_user_asset_setting),
     Settings(R.drawable.ic_settings_24dp, R.string.title_settings),
-    IgnoreSubscriptionDomain(R.drawable.ic_lock_24dp, R.string.title_ignore_subscription_domain),
     AboutUs(R.drawable.ic_about_24dp, R.string.title_about_us)
 }
 
 private val primaryDrawerItems = listOf(
-    MainDestination.Speed,
     MainDestination.Subscriptions,
     MainDestination.PerAppProxy,
     MainDestination.Routing,
@@ -50,15 +47,11 @@ private val primaryDrawerItems = listOf(
     MainDestination.Settings
 )
 
-private val drawerItems = primaryDrawerItems + listOf(
-    MainDestination.IgnoreSubscriptionDomain,
-    MainDestination.AboutUs
-)
+private val drawerItems = primaryDrawerItems + MainDestination.AboutUs
 
 @Composable
 fun MainDrawerContent(
     drawerState: DrawerState,
-    ignoreSubscriptionDomainRestriction: Boolean,
     onNavigate: (MainDestination) -> Unit
 ) {
     val drawerScrollState = rememberScrollState()
@@ -103,8 +96,7 @@ fun MainDrawerContent(
                 if (index == primaryDrawerItems.size) AppDivider()
                 NavigationDrawerItem(
                     label = { Text(stringResource(item.labelRes)) },
-                    selected = item == MainDestination.IgnoreSubscriptionDomain &&
-                        ignoreSubscriptionDomainRestriction,
+                    selected = false,
                     onClick = { onNavigate(item) },
                     icon = { Icon(painterResource(item.iconRes), contentDescription = null) },
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)

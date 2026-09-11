@@ -30,6 +30,7 @@ import com.v2ray.ang.ui.compose.verticalScrollbar
 @Composable
 fun MainTopBar(
     isLoading: Boolean,
+    ignoreSubscriptionDomainRestriction: Boolean,
     showSearch: Boolean,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
@@ -69,6 +70,14 @@ fun MainTopBar(
         },
         actions = {
             if (!showSearch) {
+                IconButton(onClick = { onAction(MainAction.UpdateSubscriptions) }) {
+                    Icon(
+                        painterResource(R.drawable.ic_speed_24dp),
+                        contentDescription = stringResource(R.string.title_speed)
+                    )
+                }
+            }
+            if (!showSearch) {
                 IconButton(onClick = { onSearchToggle(true) }) {
                     Icon(painterResource(R.drawable.ic_search_24dp), contentDescription = stringResource(R.string.acc_search))
                 }
@@ -107,7 +116,7 @@ fun MainTopBar(
                         .heightIn(max = maxMenuHeight)
                         .verticalScrollbar(moreMenuScrollState)
                 ) {
-                    MoreMenuContent { action ->
+                    MoreMenuContent(ignoreSubscriptionDomainRestriction) { action ->
                         showMenu = false
                         onMoreMenuAction(action)
                     }
