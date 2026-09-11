@@ -10,10 +10,10 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.patterniha.pattng"
+        applicationId = "com.darfanet.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 748
+        versionCode = 1
         versionName = (project.findProperty("darfanetVersion") as? String)?.takeIf { it.isNotBlank() } ?: "1.0.0"
 
         val abiFilterList = (properties["ABI_FILTERS"] as? String)?.split(';')
