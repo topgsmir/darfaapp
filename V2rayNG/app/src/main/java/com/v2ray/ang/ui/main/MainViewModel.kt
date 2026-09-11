@@ -55,7 +55,8 @@ class MainViewModel(
             selectedGroupId = dataSource.getSelectedSubscriptionId(),
             selectedGuid = dataSource.getSelectServer(),
             confirmRemove = dataSource.getConfirmRemove(),
-            doubleColumnDisplay = dataSource.getDoubleColumnDisplay()
+            doubleColumnDisplay = dataSource.getDoubleColumnDisplay(),
+            ignoreSubscriptionDomainRestriction = dataSource.getIgnoreSubscriptionDomainRestriction()
         )
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -200,6 +201,11 @@ class MainViewModel(
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
             MainAction.SortByTestResults -> sortByTestResultsAsync()
             MainAction.UpdateSubscriptions -> importConfigViaSub()
+            MainAction.ToggleSubscriptionDomainRestriction -> {
+                val ignore = !uiState.value.ignoreSubscriptionDomainRestriction
+                dataSource.setIgnoreSubscriptionDomainRestriction(ignore)
+                _uiState.update { it.copy(ignoreSubscriptionDomainRestriction = ignore) }
+            }
             MainAction.ExportAll -> exportAllAsync()
             is MainAction.SelectGroup -> subscriptionIdChanged(action.groupId)
             is MainAction.SelectServer -> updateSelectedGuid(action.guid)

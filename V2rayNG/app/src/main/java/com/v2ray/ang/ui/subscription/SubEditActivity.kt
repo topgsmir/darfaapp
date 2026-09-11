@@ -29,13 +29,13 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.extension.toLongEx
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SubscriptionUpdater
+import com.v2ray.ang.handler.SubscriptionUrlPolicy
 import com.v2ray.ang.ui.base.BaseComponentActivity
 import com.v2ray.ang.ui.compose.AppTopBar
 import com.v2ray.ang.ui.compose.DeleteConfirmDialog
@@ -95,12 +95,18 @@ class SubEditActivity : BaseComponentActivity() {
                     return false
                 }
             }
+            if (!SubscriptionUrlPolicy.isAllowed(
+                    subItem.url,
+                    SettingsManager.isSubscriptionDomainRestrictionIgnored()
+                )
+            ) {
+                toast(R.string.toast_subscription_domain_required)
+                return false
+            }
         }
 
-        if (subItem.autoUpdate && subItem.updateInterval < AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES) {
-            toast(R.string.toast_invalid_update_interval)
-            return false
-        }
+        subItem.autoUpdate = true
+        subItem.updateInterval = AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES
 
         MmkvManager.encodeSubscription(editSubId, subItem)
         SubscriptionUpdater.syncOne(subId = editSubId)
@@ -140,8 +146,6 @@ fun SubEditScreen(
     var overrideAddress by rememberSaveable { mutableStateOf(initial.overrideAddress ?: "") }
     var overridePort by rememberSaveable { mutableStateOf(initial.overridePort?.toString() ?: "") }
     var enabled by rememberSaveable { mutableStateOf(initial.enabled) }
-    var autoUpdate by rememberSaveable { mutableStateOf(initial.autoUpdate) }
-    var updateInterval by rememberSaveable { mutableStateOf(initial.updateInterval.toString()) }
     var allowInsecureUrl by rememberSaveable { mutableStateOf(initial.allowInsecureUrl) }
     var prevProfile by rememberSaveable { mutableStateOf(initial.prevProfile ?: "") }
     var nextProfile by rememberSaveable { mutableStateOf(initial.nextProfile ?: "") }
@@ -164,8 +168,8 @@ fun SubEditScreen(
         subItem.requestHeaders = requestHeaders
         subItem.filter = filter
         subItem.enabled = enabled
-        subItem.autoUpdate = autoUpdate
-        subItem.updateInterval = updateInterval.toLongEx()
+        subItem.autoUpdate = true
+        subItem.updateInterval = AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES
         subItem.prevProfile = prevProfile
         subItem.nextProfile = nextProfile
         subItem.allowInsecureUrl = allowInsecureUrl
@@ -228,17 +232,6 @@ fun SubEditScreen(
                 title = stringResource(R.string.sub_setting_enable),
                 checked = enabled,
                 onCheckedChange = { enabled = it }
-            )
-
-            SettingsSwitchItem(
-                title = stringResource(R.string.sub_auto_update),
-                checked = autoUpdate,
-                onCheckedChange = { autoUpdate = it }
-            )
-
-            FormTextField(
-                stringResource(R.string.title_pref_auto_update_interval),
-                updateInterval, { updateInterval = it }, keyboardType = KeyboardType.Number
             )
 
             SettingsSwitchItem(

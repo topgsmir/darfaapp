@@ -43,6 +43,28 @@ object SettingsManager {
         initRoutingRulesets(context)
         migrateServerListToSubscriptions()
         migrateHysteria2PinSHA256()
+        enforceSubscriptionAutoUpdate()
+    }
+
+    fun isSubscriptionDomainRestrictionIgnored(): Boolean =
+        MmkvManager.decodeSettingsBool(AppConfig.PREF_IGNORE_SUBSCRIPTION_DOMAIN, false)
+
+    fun setSubscriptionDomainRestrictionIgnored(ignore: Boolean) {
+        MmkvManager.encodeSettings(AppConfig.PREF_IGNORE_SUBSCRIPTION_DOMAIN, ignore)
+    }
+
+    private fun enforceSubscriptionAutoUpdate() {
+        MmkvManager.decodeSubscriptions().forEach { cache ->
+            val subscription = cache.subscription
+            if (subscription.url.isNotBlank() &&
+                (!subscription.autoUpdate ||
+                    subscription.updateInterval != AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES)
+            ) {
+                subscription.autoUpdate = true
+                subscription.updateInterval = AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES
+                MmkvManager.encodeSubscription(cache.guid, subscription)
+            }
+        }
     }
 
     /**

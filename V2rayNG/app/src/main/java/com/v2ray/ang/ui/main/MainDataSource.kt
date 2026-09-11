@@ -20,6 +20,8 @@ interface MainDataSource : Closeable {
 
     fun getConfirmRemove(): Boolean
     fun getDoubleColumnDisplay(): Boolean
+    fun getIgnoreSubscriptionDomainRestriction(): Boolean
+    fun setIgnoreSubscriptionDomainRestriction(ignore: Boolean)
     fun isGroupAllDisplayEnabled(): Boolean
 
     fun getString(resId: Int): String

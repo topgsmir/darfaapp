@@ -1,4 +1,15 @@
-# PattNG
+# Darfanet
+
+This fork carries the Darfanet Android branding and product-specific subscription policy.
+
+To bring in future PattNG updates while preserving these changes:
+
+```bash
+git fetch pattng my-releases
+git merge pattng/my-releases
+```
+
+The local `pattng` remote points to `https://github.com/patterniha/PattNG.git`.
 
 v2rayNG fork for Iranians
 

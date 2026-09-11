@@ -117,6 +117,12 @@ class MainRepository(
     override fun getDoubleColumnDisplay(): Boolean =
         MmkvManager.decodeSettingsBool(AppConfig.PREF_DOUBLE_COLUMN_DISPLAY, false)
 
+    override fun getIgnoreSubscriptionDomainRestriction(): Boolean =
+        SettingsManager.isSubscriptionDomainRestrictionIgnored()
+
+    override fun setIgnoreSubscriptionDomainRestriction(ignore: Boolean) =
+        SettingsManager.setSubscriptionDomainRestrictionIgnored(ignore)
+
     override fun isGroupAllDisplayEnabled(): Boolean =
         MmkvManager.decodeSettingsBool(AppConfig.PREF_GROUP_ALL_DISPLAY)
 
@@ -219,7 +225,7 @@ class MainRepository(
     }
 
     override fun syncSubscriptions() {
-        SubscriptionUpdater.sync(app)
+        SubscriptionUpdater.sync(app, forceReschedule = true)
     }
 
     override fun initAssets() {

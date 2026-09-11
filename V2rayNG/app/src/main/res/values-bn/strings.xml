@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">PattNG</string>
+    <string name="app_name" translatable="false">دارفانت</string>
     <string name="app_widget_name">সুইচ</string>
     <string name="app_tile_name">সুইচ</string>
     <string name="app_tile_first_use">এই ফিচারটি প্রথম ব্যবহার করা হচ্ছে, সার্ভার যোগ করতে অ্যাপটি ব্যবহার করুন</string>
@@ -286,6 +286,12 @@
     <string name="title_privacy_policy">গোপনীয়তা নীতি</string>
     <string name="title_qr_code">QR কোড</string>
     <string name="title_about">সম্পর্কিত</string>
+    <string name="title_about_us">আমাদের সম্পর্কে</string>
+    <string name="title_speed">গতি</string>
+    <string name="title_ignore_subscription_domain">উপেক্ষা করুন</string>
+    <string name="darfanet_bot" translatable="false">@darfanet_bot</string>
+    <string name="darfanet_credit">Darfanet দ্বারা নির্মিত, সংস্করণ 1.0.0</string>
+    <string name="toast_subscription_domain_required">সাবস্ক্রিপশন লিঙ্কে dl2.darfanet.com ডোমেইন ব্যবহার করতে হবে</string>
     <string name="title_source_code">সোর্স কোড</string>
     <string name="title_oss_license">ওপেন সোর্স লাইসেন্স</string>
     <string name="title_translators">অনুবাদকগণ</string>

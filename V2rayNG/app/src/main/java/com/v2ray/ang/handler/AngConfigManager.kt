@@ -220,7 +220,11 @@ object AngConfigManager {
             servers.lines()
                 .distinct()
                 .forEach { str ->
-                    if (Utils.isValidSubUrl(str)) {
+                    if (Utils.isValidSubUrl(str) && SubscriptionUrlPolicy.isAllowed(
+                            str,
+                            SettingsManager.isSubscriptionDomainRestrictionIgnored()
+                        )
+                    ) {
                         count += importUrlAsSubscription(str)
                     }
                 }
