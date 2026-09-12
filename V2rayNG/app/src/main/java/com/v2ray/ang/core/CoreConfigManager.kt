@@ -122,6 +122,10 @@ object CoreConfigManager {
             }
         }
 
+        if (IranDirectRouting.isEnabled()) {
+            IranDirectRouting.applyToCustomConfig(json)
+        }
+
         if (!needTun()) {
             return JsonUtil.toJsonPretty(json)?.let { ConfigResult(true, configContext.guid, it) } ?: result
         }
@@ -1183,6 +1187,10 @@ object CoreConfigManager {
         v2rayConfig.routing.domainStrategy =
             MmkvManager.decodeSettingsString(AppConfig.PREF_ROUTING_DOMAIN_STRATEGY)
                 ?: "AsIs"
+
+        if (IranDirectRouting.isEnabled()) {
+            IranDirectRouting.applyTo(v2rayConfig.routing)
+        }
 
         val rulesetItems = MmkvManager.decodeRoutingRulesets()
         rulesetItems?.forEach { key ->

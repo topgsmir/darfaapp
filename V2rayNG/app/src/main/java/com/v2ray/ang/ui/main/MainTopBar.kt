@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.main
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.heightIn
@@ -12,6 +13,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -31,6 +35,7 @@ import com.v2ray.ang.ui.compose.verticalScrollbar
 fun MainTopBar(
     isLoading: Boolean,
     ignoreSubscriptionDomainRestriction: Boolean,
+    iranDirectEnabled: Boolean,
     showSearch: Boolean,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
@@ -74,6 +79,17 @@ fun MainTopBar(
                     Icon(
                         painterResource(R.drawable.ic_speed_24dp),
                         contentDescription = stringResource(R.string.title_speed)
+                    )
+                }
+                TextButton(
+                    onClick = { onAction(MainAction.ToggleIranDirect) },
+                    contentPadding = PaddingValues(horizontal = 4.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(
+                        text = "IR",
+                        color = if (iranDirectEnabled) Color(0xFF2E7D32) else Color(0xFFD32F2F),
+                        style = MaterialTheme.typography.titleMedium
                     )
                 }
             }

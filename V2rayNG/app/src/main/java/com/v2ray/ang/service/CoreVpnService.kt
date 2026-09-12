@@ -17,6 +17,7 @@ import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.contracts.ServiceControl
 import com.v2ray.ang.contracts.Tun2SocksControl
 import com.v2ray.ang.core.CoreServiceManager
+import com.v2ray.ang.core.IranDirectRouting
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NotificationManager
@@ -265,23 +266,49 @@ class CoreVpnService : VpnService(), ServiceControl {
      */
     private fun configurePerAppProxy(builder: Builder) {
         val selfPackageName = BuildConfig.APPLICATION_ID
+        val iranDirectApps = if (IranDirectRouting.isEnabled()) {
+            IranDirectRouting.installedBankingPackages(packageManager)
+        } else {
+            emptySet()
+        }
+
+        fun addDisallowedIfInstalled(packageName: String, reportFailure: Boolean = true) {
+            try {
+                builder.addDisallowedApplication(packageName)
+            } catch (e: PackageManager.NameNotFoundException) {
+                if (reportFailure) {
+                    LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to configure app", e)
+                }
+            }
+        }
 
         // If per-app proxy is not enabled, disallow the VPN service's own package and return
         if (MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY) == false) {
-            builder.addDisallowedApplication(selfPackageName)
+            addDisallowedIfInstalled(selfPackageName)
+            iranDirectApps.forEach { addDisallowedIfInstalled(it, reportFailure = false) }
             return
         }
 
         // If no apps are selected, disallow the VPN service's own package and return
-        val apps = MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET)
+        val apps = MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET)?.toMutableSet()
         if (apps.isNullOrEmpty()) {
-            builder.addDisallowedApplication(selfPackageName)
+            addDisallowedIfInstalled(selfPackageName)
+            iranDirectApps.forEach { addDisallowedIfInstalled(it, reportFailure = false) }
             return
         }
 
         val bypassApps = MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS)
         // Handle the VPN service's own package according to the mode
-        if (bypassApps) apps.add(selfPackageName) else apps.remove(selfPackageName)
+        if (bypassApps) {
+            apps.add(selfPackageName)
+            apps.addAll(iranDirectApps)
+        } else {
+            apps.remove(selfPackageName)
+            apps.removeAll(iranDirectApps)
+            // VpnService treats an empty allow-list as "all apps". Keep the list non-empty
+            // when the user's original selection contained only banking applications.
+            if (apps.isEmpty()) apps.add(selfPackageName)
+        }
 
         apps.forEach {
             try {

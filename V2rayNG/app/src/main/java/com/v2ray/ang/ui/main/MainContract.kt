@@ -27,6 +27,7 @@ data class MainUiState(
     val confirmRemove: Boolean = false,
     val doubleColumnDisplay: Boolean = false,
     val ignoreSubscriptionDomainRestriction: Boolean = false,
+    val iranDirectEnabled: Boolean = true,
     val shareQRCodeBitmap: android.graphics.Bitmap? = null
 )
 
@@ -47,6 +48,7 @@ sealed interface MainAction {
     data object SortByTestResults : MainAction
     data object UpdateSubscriptions : MainAction
     data object ToggleSubscriptionDomainRestriction : MainAction
+    data object ToggleIranDirect : MainAction
     data object ExportAll : MainAction
 
     data object ImportQRcode : MainAction

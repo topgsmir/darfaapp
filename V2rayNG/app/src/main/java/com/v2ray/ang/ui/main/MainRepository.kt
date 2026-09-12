@@ -123,6 +123,13 @@ class MainRepository(
     override fun setIgnoreSubscriptionDomainRestriction(ignore: Boolean) =
         SettingsManager.setSubscriptionDomainRestrictionIgnored(ignore)
 
+    override fun getIranDirectEnabled(): Boolean =
+        MmkvManager.decodeSettingsBool(AppConfig.PREF_IRAN_DIRECT_ENABLED, true)
+
+    override fun setIranDirectEnabled(enabled: Boolean) {
+        MmkvManager.encodeSettings(AppConfig.PREF_IRAN_DIRECT_ENABLED, enabled)
+    }
+
     override fun isGroupAllDisplayEnabled(): Boolean =
         MmkvManager.decodeSettingsBool(AppConfig.PREF_GROUP_ALL_DISPLAY)
 

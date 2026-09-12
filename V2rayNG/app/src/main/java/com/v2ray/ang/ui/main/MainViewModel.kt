@@ -56,7 +56,8 @@ class MainViewModel(
             selectedGuid = dataSource.getSelectServer(),
             confirmRemove = dataSource.getConfirmRemove(),
             doubleColumnDisplay = dataSource.getDoubleColumnDisplay(),
-            ignoreSubscriptionDomainRestriction = dataSource.getIgnoreSubscriptionDomainRestriction()
+            ignoreSubscriptionDomainRestriction = dataSource.getIgnoreSubscriptionDomainRestriction(),
+            iranDirectEnabled = dataSource.getIranDirectEnabled()
         )
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -206,6 +207,11 @@ class MainViewModel(
                 dataSource.setIgnoreSubscriptionDomainRestriction(ignore)
                 _uiState.update { it.copy(ignoreSubscriptionDomainRestriction = ignore) }
             }
+            MainAction.ToggleIranDirect -> {
+                val enabled = !uiState.value.iranDirectEnabled
+                dataSource.setIranDirectEnabled(enabled)
+                _uiState.update { it.copy(iranDirectEnabled = enabled) }
+            }
             MainAction.ExportAll -> exportAllAsync()
             is MainAction.SelectGroup -> subscriptionIdChanged(action.groupId)
             is MainAction.SelectServer -> updateSelectedGuid(action.guid)
@@ -258,7 +264,8 @@ class MainViewModel(
         _uiState.update {
             it.copy(
                 confirmRemove = dataSource.getConfirmRemove(),
-                doubleColumnDisplay = dataSource.getDoubleColumnDisplay()
+                doubleColumnDisplay = dataSource.getDoubleColumnDisplay(),
+                iranDirectEnabled = dataSource.getIranDirectEnabled()
             )
         }
     }

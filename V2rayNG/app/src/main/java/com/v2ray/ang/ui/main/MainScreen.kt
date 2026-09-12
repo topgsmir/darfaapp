@@ -148,6 +148,7 @@ fun MainScreen(
                 MainTopBar(
                     isLoading = isLoading,
                     ignoreSubscriptionDomainRestriction = uiState.ignoreSubscriptionDomainRestriction,
+                    iranDirectEnabled = uiState.iranDirectEnabled,
                     showSearch = showSearch,
                     searchQuery = searchQuery,
                     onSearchQueryChange = { query: String ->

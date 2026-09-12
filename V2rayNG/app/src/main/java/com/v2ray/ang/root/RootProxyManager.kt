@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Process
 import android.util.AtomicFile
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.core.IranDirectRouting
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.root.RootProxyManager.TABLE
@@ -141,6 +142,14 @@ object RootProxyManager {
         } else {
             emptyList()
         }
+        val iranDirectUids = if (IranDirectRouting.isEnabled()) {
+            PackageUidResolver.packageNamesToUids(
+                context,
+                IranDirectRouting.installedBankingPackages(context.packageManager).toList()
+            )
+        } else {
+            emptyList()
+        }
 
         return buildString {
             appendLine("set -e")
@@ -171,7 +180,7 @@ object RootProxyManager {
             appendLine("ip rule add fwmark $MARK table $TABLE priority $PRIORITY")
             // mark the device's own packets into the tun (Root mode only)
             if (captureDeviceTraffic) {
-                append(buildMangleMarking("iptables", appUid, perAppEnabled, bypassApps, selectedUids))
+                append(buildMangleMarking("iptables", appUid, perAppEnabled, bypassApps, selectedUids, iranDirectUids))
             }
             // optionally route hotspot / USB-tethered clients through the tun too
             if (lanShare) {
@@ -185,11 +194,11 @@ object RootProxyManager {
                     appendLine("ip -6 addr add ${AppConfig.ROOT_TUN_ADDR_V6} dev $TUN 2>/dev/null || true")
                     appendLine("ip -6 route replace default dev $TUN table $TABLE 2>/dev/null || true")
                     appendLine("ip -6 rule add fwmark $MARK table $TABLE priority $PRIORITY 2>/dev/null || true")
-                    append(buildMangleMarking("ip6tables", appUid, perAppEnabled, bypassApps, selectedUids))
+                    append(buildMangleMarking("ip6tables", appUid, perAppEnabled, bypassApps, selectedUids, iranDirectUids))
                 } else {
                     // v6 disabled: blackhole native v6 egress for the captured apps so they
                     // fall back to v4-through-proxy, matching what a v4-only VpnService does.
-                    append(buildV6Blackhole(appUid, perAppEnabled, bypassApps, selectedUids))
+                    append(buildV6Blackhole(appUid, perAppEnabled, bypassApps, selectedUids, iranDirectUids))
                 }
             }
         }
@@ -257,6 +266,7 @@ object RootProxyManager {
         perAppEnabled: Boolean,
         bypassApps: Boolean,
         selectedUids: List<String>,
+        iranDirectUids: List<String>,
     ): String {
         val allowMode = perAppEnabled && !bypassApps
         val bypassSelected = perAppEnabled && bypassApps && selectedUids.isNotEmpty()
@@ -268,6 +278,9 @@ object RootProxyManager {
             // the 127.0.0.0/8 bypass below already RETURNs).
             appendLine("$cmd -t mangle -A $CHAIN -m mark --mark $FWMARK -j RETURN")
             appendLine("$cmd -t mangle -A $CHAIN -m owner --uid-owner $appUid -j RETURN")
+            iranDirectUids.forEach {
+                appendLine("$cmd -t mangle -A $CHAIN -m owner --uid-owner $it -j RETURN")
+            }
             // bypass mode: selected apps go fully direct (incl their DNS)
             if (bypassSelected) {
                 selectedUids.forEach { appendLine("$cmd -t mangle -A $CHAIN -m owner --uid-owner $it -j RETURN") }
@@ -318,6 +331,7 @@ object RootProxyManager {
         perAppEnabled: Boolean,
         bypassApps: Boolean,
         selectedUids: List<String>,
+        iranDirectUids: List<String>,
     ): String {
         val chain = AppConfig.ROOT_V6_CHAIN
         val allowMode = perAppEnabled && !bypassApps
@@ -329,6 +343,9 @@ object RootProxyManager {
             // never touch the helper, the core, loopback, NDP/link-local/multicast or LAN
             appendLine("ip6tables -t filter -A $chain -m mark --mark $FWMARK -j RETURN")
             appendLine("ip6tables -t filter -A $chain -m owner --uid-owner $appUid -j RETURN")
+            iranDirectUids.forEach {
+                appendLine("ip6tables -t filter -A $chain -m owner --uid-owner $it -j RETURN")
+            }
             appendLine("ip6tables -t filter -A $chain -o lo -j RETURN")
             bypassCidrsV6.forEach { appendLine("ip6tables -t filter -A $chain -d $it -j RETURN") }
             // bypass mode: bypassed apps keep their native v6

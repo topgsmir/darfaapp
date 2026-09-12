@@ -22,6 +22,8 @@ interface MainDataSource : Closeable {
     fun getDoubleColumnDisplay(): Boolean
     fun getIgnoreSubscriptionDomainRestriction(): Boolean
     fun setIgnoreSubscriptionDomainRestriction(ignore: Boolean)
+    fun getIranDirectEnabled(): Boolean
+    fun setIranDirectEnabled(enabled: Boolean)
     fun isGroupAllDisplayEnabled(): Boolean
 
     fun getString(resId: Int): String
