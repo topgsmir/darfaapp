@@ -10,6 +10,7 @@ import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.SelectedProfileResolver
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.root.RootManager
@@ -79,11 +80,20 @@ object LauncherManager {
                 error(context.getString(R.string.app_tile_first_use))
             }
 
-        val config = MmkvManager.decodeServerConfig(guid)
+        val resolvedProfile = SelectedProfileResolver.resolve(
+            selectedGuid = guid,
+            candidateGuids = MmkvManager.decodeAllServerList(),
+            decode = MmkvManager::decodeServerConfig,
+        )
             ?: run {
                 LogUtil.e(AppConfig.TAG, "LauncherManager: Failed to decode server config")
                 error(context.getString(R.string.toast_config_file_invalid))
             }
+        if (resolvedProfile.first != guid) {
+            LogUtil.w(AppConfig.TAG, "LauncherManager: Recovered stale selected server")
+            MmkvManager.setSelectServer(resolvedProfile.first)
+        }
+        val config = resolvedProfile.second
 
         if (!config.configType.isComplexType()
             && !Utils.isValidUrl(config.server)
