@@ -625,7 +625,10 @@ object AngConfigManager {
         val subscriptions = MmkvManager.decodeSubscriptions()
         subscriptions.forEach {
             if (it.subscription.url == url) {
-                return 0
+                // Treat an already imported subscription as a successful scan.
+                // The caller will refresh subscriptions, which is more useful than
+                // showing a generic failure when the same QR code is scanned again.
+                return 1
             }
         }
         val uri = URI(Utils.fixIllegalUrl(url))

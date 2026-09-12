@@ -13,8 +13,8 @@ android {
         applicationId = "com.darfanet.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 4
-        versionName = (project.findProperty("darfanetVersion") as? String)?.takeIf { it.isNotBlank() } ?: "1.1.0"
+        versionCode = 8
+        versionName = (project.findProperty("darfanetVersion") as? String)?.takeIf { it.isNotBlank() } ?: "1.2.0"
 
         val abiFilterList = (properties["ABI_FILTERS"] as? String)?.split(';')
         splits {

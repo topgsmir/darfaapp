@@ -15,6 +15,9 @@ class IranDirectRoutingTest {
         assertTrue(IranDirectRouting.isIranianBankLabel("موبایل بانک كشاورزی"))
         assertEquals(false, IranDirectRouting.isIranianBankLabel("فروشگاه اینترنتی"))
         assertEquals(false, IranDirectRouting.isIranianBankLabel("Foreign Mobile Bank"))
+        assertTrue("cab.snapp.passenger" in IranDirectRouting.alwaysDirectPackages)
+        assertTrue("com.digikala" in IranDirectRouting.alwaysDirectPackages)
+        assertTrue("app.sepino" in IranDirectRouting.alwaysDirectPackages)
     }
 
     @Test

@@ -83,10 +83,12 @@ object JsonUtil {
      * @return The parsed JsonObject, or null if parsing fails.
      */
     fun parseString(src: String?): JsonObject? {
-        if (src == null)
-            return null
+        if (src.isNullOrBlank()) return null
+        val normalized = src.trim()
+        if (normalized.equals("null", ignoreCase = true)) return null
         try {
-            return JsonParser.parseString(src).getAsJsonObject()
+            val element = JsonParser.parseString(normalized)
+            return if (element.isJsonObject) element.asJsonObject else null
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to parse JSON string", e)
             return null

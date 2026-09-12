@@ -145,7 +145,7 @@ object RootProxyManager {
         val iranDirectUids = if (IranDirectRouting.isEnabled()) {
             PackageUidResolver.packageNamesToUids(
                 context,
-                IranDirectRouting.installedBankingPackages(context.packageManager).toList()
+                IranDirectRouting.installedDirectPackages(context.packageManager).toList()
             )
         } else {
             emptyList()

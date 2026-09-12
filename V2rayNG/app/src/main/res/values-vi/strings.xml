@@ -290,7 +290,7 @@
     <string name="title_speed">Tốc độ</string>
     <string name="title_ignore_subscription_domain">Bỏ qua</string>
     <string name="darfanet_bot" translatable="false">@darfanet_bot</string>
-    <string name="darfanet_credit">Được tạo bởi Darfanet, phiên bản 1.0.0</string>
+    <string name="darfanet_credit">Được tạo bởi Darfanet, phiên bản 1.2.0</string>
     <string name="toast_subscription_domain_required">Liên kết đăng ký phải dùng tên miền dl2.darfanet.com</string>
     <string name="title_source_code">Mã nguồn</string>
     <string name="title_oss_license">Giấy phép mã nguồn mở</string>

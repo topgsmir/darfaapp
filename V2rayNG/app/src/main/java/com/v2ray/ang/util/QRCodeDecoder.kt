@@ -1,14 +1,19 @@
 package com.v2ray.ang.util
 
+import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.os.Build
+import com.v2ray.ang.AppConfig
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.EncodeHintType
-import com.google.zxing.NotFoundException
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.GlobalHistogramBinarizer
+import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import com.google.zxing.qrcode.QRCodeWriter
 import java.util.EnumMap
@@ -17,6 +22,8 @@ import java.util.EnumMap
  * QR code decoder utility.
  */
 object QRCodeDecoder {
+    private const val MAX_IMAGE_DIMENSION = 2048
+
     val HINTS: MutableMap<DecodeHintType, Any?> = EnumMap(DecodeHintType::class.java)
 
     /**
@@ -49,6 +56,58 @@ object QRCodeDecoder {
         return syncDecodeQRCode(getDecodeAbleBitmap(picturePath))
     }
 
+    /** Decode a gallery image without first loading the full-resolution photo into memory. */
+    fun syncDecodeQRCode(contentResolver: ContentResolver, uri: Uri): String? {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val source = ImageDecoder.createSource(contentResolver, uri)
+                val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    decoder.setTargetSampleSize(
+                        calculateQrImageSampleSize(
+                            info.size.width,
+                            info.size.height,
+                            MAX_IMAGE_DIMENSION
+                        )
+                    )
+                }
+                return try {
+                    syncDecodeQRCode(bitmap)
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            } ?: error("Unable to open selected QR image")
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                error("Selected QR image has invalid dimensions")
+            }
+
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = calculateQrImageSampleSize(
+                    bounds.outWidth,
+                    bounds.outHeight,
+                    MAX_IMAGE_DIMENSION
+                )
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val bitmap = contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, options)
+            } ?: error("Unable to decode selected QR image")
+            try {
+                syncDecodeQRCode(bitmap)
+            } finally {
+                bitmap.recycle()
+            }
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to load QR image", e)
+            null
+        }
+    }
+
     /**
      * Decodes a QR code from a bitmap. This method is time-consuming and should be called in a background thread.
      *
@@ -62,13 +121,35 @@ object QRCodeDecoder {
                     it.getPixels(array, 0, it.width, 0, 0, it.width, it.height)
                 }
                 val source = RGBLuminanceSource(it.width, it.height, pixels)
-                val qrReader = QRCodeReader()
-
-                try {
-                    qrReader.decode(BinaryBitmap(GlobalHistogramBinarizer(source)), HINTS).text
-                } catch (e: NotFoundException) {
-                    qrReader.decode(BinaryBitmap(GlobalHistogramBinarizer(source.invert())), HINTS).text
+                val sources = listOf(source, source.invert())
+                val pureHints = HINTS.toMutableMap().apply {
+                    put(DecodeHintType.PURE_BARCODE, true)
                 }
+                val hintSets = listOf(HINTS, pureHints)
+                val failures = linkedSetOf<String>()
+                for (candidate in sources) {
+                    val binarizers = listOf(
+                        HybridBinarizer(candidate),
+                        GlobalHistogramBinarizer(candidate)
+                    )
+                    for (binarizer in binarizers) {
+                        for (hints in hintSets) {
+                            try {
+                                return@runCatching QRCodeReader()
+                                    .decode(BinaryBitmap(binarizer), hints)
+                                    .text
+                            } catch (e: Exception) {
+                                failures += e.javaClass.simpleName
+                                // Try every binarizer, polarity, and pure-barcode mode.
+                            }
+                        }
+                    }
+                }
+                LogUtil.e(
+                    AppConfig.TAG,
+                    "QR bitmap decode failed (${it.width}x${it.height}): ${failures.joinToString()}"
+                )
+                null
             }.getOrNull()
         }
     }
@@ -102,4 +183,13 @@ object QRCodeDecoder {
         HINTS[DecodeHintType.POSSIBLE_FORMATS] = listOf(BarcodeFormat.QR_CODE)
         HINTS[DecodeHintType.CHARACTER_SET] = Charsets.UTF_8.name()
     }
+}
+
+internal fun calculateQrImageSampleSize(width: Int, height: Int, maxDimension: Int): Int {
+    if (width <= 0 || height <= 0 || maxDimension <= 0) return 1
+    var sampleSize = 1
+    while (maxOf(width, height) / sampleSize > maxDimension) {
+        sampleSize *= 2
+    }
+    return sampleSize
 }

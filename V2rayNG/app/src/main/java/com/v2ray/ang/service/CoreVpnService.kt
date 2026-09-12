@@ -267,7 +267,7 @@ class CoreVpnService : VpnService(), ServiceControl {
     private fun configurePerAppProxy(builder: Builder) {
         val selfPackageName = BuildConfig.APPLICATION_ID
         val iranDirectApps = if (IranDirectRouting.isEnabled()) {
-            IranDirectRouting.installedBankingPackages(packageManager)
+            IranDirectRouting.installedDirectPackages(packageManager)
         } else {
             emptySet()
         }

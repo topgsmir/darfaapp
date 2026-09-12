@@ -45,6 +45,44 @@ object IranDirectRouting {
         "com.sibche.aspardproject.app"                 // Asan Pardakht
     )
 
+    /** Package IDs selected by Darfanet for direct access on every installation. */
+    val alwaysDirectPackages: Set<String> = bankingPackages + setOf(
+        "app.sepino",
+        "cab.snapp.driver",
+        "cab.snapp.passenger",
+        "com.ada.mbank.bankette",
+        "com.adpdigital.mbs.ayande",
+        "com.bpm.mellatdynamicpin",
+        "com.bpm.moba",
+        "com.bpm.sign",
+        "com.citydi.hplus",
+        "com.digikala",
+        "com.farsitel.bazaar",
+        "com.gostaresh.mobilebank.boilerplate",
+        "com.jabamaguest",
+        "com.otp.bki",
+        "com.refahbank.dpi.android",
+        "com.sadadpsp.eva",
+        "com.samanpr.blu",
+        "com.sheypoor.mobile",
+        "com.sibche.aspardproject.app",
+        "com.tamin.taminhamrah",
+        "digital.neobank",
+        "ir.bmi.bam.nativeweb",
+        "ir.divar",
+        "ir.hafhashtad.android780",
+        "ir.mobillet.app",
+        "ir.partsoftware.cup",
+        "ir.sep.sesoot",
+        "ir.stts.bjt",
+        "ir.zypod.app",
+        "net.iranet.isc.sotp",
+        "org.keshavarzi.signature.production",
+        "org.rajman.neshan.traffic.tehran.navigator",
+        "taxi.tap30.passenger",
+        "www.taxiirn.ir.AAC_Customer_Taxi_All"
+    )
+
     private val iranianBankLabelMarkers = listOf(
         "بانک ملی", "بانک ملت", "بانک صادرات", "بانک تجارت", "بانک سپه",
         "بانک پاسارگاد", "بانک پارسیان", "بانک سامان", "اقتصاد نوین", "بانک آینده",
@@ -54,12 +92,12 @@ object IranDirectRouting {
         "بانک گردشگری", "صنعت و معدن", "توسعه صادرات", "بانکداری ایرانی"
     )
 
-    fun installedBankingPackages(packageManager: PackageManager): Set<String> =
+    fun installedDirectPackages(packageManager: PackageManager): Set<String> =
         @Suppress("DEPRECATION")
         packageManager.getInstalledApplications(0)
             .asSequence()
             .filter { app ->
-                app.packageName in bankingPackages ||
+                app.packageName in alwaysDirectPackages ||
                     isIranianBankLabel(packageManager.getApplicationLabel(app).toString())
             }
             .mapTo(mutableSetOf()) { it.packageName }
