@@ -117,7 +117,7 @@ object MessageHelper {
             intent.component = ComponentName(ctx, SubscriptionUpdateService::class.java)
             intent.putExtra("content", message)
             when (message.key) {
-                AppConfig.MSG_SUB_UPDATE_START -> {
+                AppConfig.MSG_SUB_UPDATE_START, AppConfig.MSG_SUB_POSTPROCESS_START -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         ContextCompat.startForegroundService(ctx, intent)
                     } else {
@@ -134,7 +134,7 @@ object MessageHelper {
                 }
             }
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to send message to subscription service", e)
+            LogUtil.e(AppConfig.TAG, "Subscription service mode=subscription phase=dispatch ids=" + message.subIds.joinToString(), e)
         }
     }
 

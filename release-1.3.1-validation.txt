@@ -1,0 +1,55 @@
+Darfanet 1.3.1 — release validation (2026-10-13)
+
+Changes
+- Removed the second quick-control row. IR and P are in the main top bar.
+- Arrow menu order: full list, MCI, Irancell, all operators.
+- Search/import remain available in the overflow menu. Main title stays single-line.
+- Manual and periodic subscription downloads use the existing direct-network request:
+  NO_PROXY, a NOT_VPN network socket factory, and DNS on that same network.
+  Direct-network failure does not fall back through VPN.
+- Periodic work downloads inside its worker rather than reporting success immediately
+  after attempting a background foreground-service launch. Failures retry.
+- App startup updates existing work instead of replacing/resetting its cadence.
+- Successful periodic downloads notify an open main screen to reload its list while
+  retaining the operator filter and selected server GUID.
+- Existing optional native postprocessing keeps its service owner and never downloads
+  a completed subscription twice. A background service launch may still be rejected
+  for optional tests; it does not prevent the subscription download itself.
+- Native test initialization now occurs on the service-owned IO scope after foreground.
+- The configured periodic interval is 15 minutes. Android may defer it in Doze,
+  battery-saving, restricted background, or unavailable-network conditions.
+
+Passed on the delivered source
+- :app:testFdroidDebugUnitTest: 133 tests, 0 failures, 0 skipped.
+- Targeted SubscriptionRefreshTest and MainQuickActionsTest run passed.
+- :app:compileFdroidDebugKotlin
+- :app:assembleFdroidDebug
+- :app:assembleFdroidRelease (including lintVitalFdroidRelease)
+- git diff --check
+- Signed universal APK signature verified; certificate matches 1.3.0.
+- ZIP contains libgojni.so, libhev-socks5-tunnel.so and libhevsockstun.so
+  for arm64-v8a, armeabi-v7a, x86 and x86_64.
+- zipalign verification with 16 KB page alignment passed.
+- Package com.darfanet.app.fdroid; versionName 1.3.1; versionCode 5001000.
+- SHA256 d23957931b799c9a724c5e853f63e79088d4f0d4bb63f1296395d5c5f521dfee
+
+Not run
+- Complete :app:lintFdroidDebug: attempted offline and online; dependency resolution
+  failed for androidx.test.ext:junit:1.3.0 and espresso-core:3.7.0. Vital lint passed.
+- Physical-device runtime: ADB reports no devices. No claim of live VPN download,
+  physical packet-path verification, or actual 15-minute execution on the user's phone.
+- Periodic refresh across screen-off/Doze, repeated app openings, reboot, network
+  handover, failed download retry, and optional native postprocessing on a real device.
+- Subscription service cold start, equivalent consecutive commands, setup failure,
+  stop/repeated stop and cancellation while setup is active: no attached device.
+- Touch, keyboard/Enter/Space/D-pad, TalkBack labels/state/focus/activation, popup
+  recreation, and IR persistence after screen close/reopen: no device/emulator.
+- Empty/loading/error/populated UI rendering and dark/light x dynamic color on/off x
+  single/double-column rendering/interactions, narrow screens and large text: no device.
+- Search IME first/last control activation: no device/emulator.
+- Root and proxy-only runtime paths: no device/emulator; no mode-specific changes.
+
+Delivery
+The user reported that the supplied APK was OK and requested GitHub publication.
+The release must use that same signed APK and the SHA256 listed above.
+User acceptance is not a claim that every Not run scenario was exercised.

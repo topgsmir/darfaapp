@@ -6,18 +6,27 @@ import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import androidx.work.multiprocess.RemoteWorkManager
 import androidx.work.workDataOf
 import com.v2ray.ang.AngApplication
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.SubscriptionUpdateMessage
+import com.v2ray.ang.dto.SubscriptionUpdateResult
+import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.util.LogUtil
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 object SubscriptionUpdater {
+    internal fun schedulingPolicy(forceReschedule: Boolean): ExistingPeriodicWorkPolicy =
+        if (forceReschedule) ExistingPeriodicWorkPolicy.REPLACE else ExistingPeriodicWorkPolicy.UPDATE
+
     internal fun enforceSchedule(subscription: SubscriptionItem) {
         if (subscription.url.isNotBlank()) {
             subscription.autoUpdate = true
@@ -47,12 +56,7 @@ object SubscriptionUpdater {
         context: Context = AngApplication.application,
         forceReschedule: Boolean = false
     ) {
-        val existingWorkPolicy =
-            if (forceReschedule) {
-                ExistingPeriodicWorkPolicy.REPLACE
-            } else {
-                ExistingPeriodicWorkPolicy.UPDATE
-            }
+        val existingWorkPolicy = schedulingPolicy(forceReschedule)
 
         MmkvManager.decodeSubscriptions()
             .filter { it.subscription.url.isNotBlank() }
@@ -159,26 +163,79 @@ object SubscriptionUpdater {
 
     private const val KEY_SUB_ID = "subId"
 
+    /**
+     * The worker owns the download and only reports success after it completes.
+     * Android 12+ can reject a background foreground-service start; handing work to
+     * that service and immediately returning success loses downloads. Keep this
+     * path until periodic downloads no longer need background execution.
+     * Callers run this blocking operation on IO; callbacks also allow regression
+     * tests without Android scheduling or real subscription credentials.
+     */
+    internal fun refreshSubscription(
+        subId: String?,
+        readSubscription: (String) -> SubscriptionItem?,
+        download: (SubscriptionCache) -> SubscriptionUpdateResult,
+        onUpdated: (String) -> Unit,
+        onFailure: (Exception) -> Unit
+    ): ListenableWorker.Result {
+        if (subId.isNullOrBlank()) return ListenableWorker.Result.success()
+        val result = try {
+            val item = readSubscription(subId) ?: return ListenableWorker.Result.success()
+            if (!item.enabled || item.url.isBlank()) return ListenableWorker.Result.success()
+            download(SubscriptionCache(subId, item))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            onFailure(error)
+            return ListenableWorker.Result.retry()
+        }
+        if (result.failureCount > 0 || result.successCount == 0 && result.skipCount == 0) {
+            return ListenableWorker.Result.retry()
+        }
+        if (result.successCount > 0) {
+            try {
+                onUpdated(subId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // Optional UI/native postprocessing cannot undo a completed download.
+                onFailure(error)
+            }
+        }
+        return ListenableWorker.Result.success()
+    }
+
     class UpdateTask(context: Context, params: WorkerParameters) :
         CoroutineWorker(context, params) {
 
-        override suspend fun doWork(): Result {
+        override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
             val subId = inputData.getString(KEY_SUB_ID)
-            LogUtil.i(AppConfig.TAG, "SubscriptionUpdater update starting via Service: $subId")
-
-            if (subId.isNullOrEmpty()) {
-                LogUtil.w(AppConfig.TAG, "SubscriptionUpdater: missing subId in worker input")
-                return Result.success()
+            try {
+                refreshSubscription(
+                    subId = subId,
+                    readSubscription = MmkvManager::decodeSubscription,
+                    download = AngConfigManager::updateConfigViaSub,
+                    onUpdated = { updatedId ->
+                        MessageHelper.sendMsg2UI(applicationContext, AppConfig.MSG_SUB_UPDATED, updatedId)
+                        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false)) {
+                            // Optional native tests keep their existing service owner.
+                            // The download is already complete and must not run twice.
+                            MessageHelper.sendMsg2SubscriptionService(
+                                applicationContext,
+                                SubscriptionUpdateMessage(AppConfig.MSG_SUB_POSTPROCESS_START, false, listOf(updatedId))
+                            )
+                        }
+                    },
+                    onFailure = { error ->
+                        LogUtil.e(AppConfig.TAG, "SubscriptionUpdater: periodic refresh mode=direct id=$subId", error)
+                    }
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                LogUtil.e(AppConfig.TAG, "SubscriptionUpdater: direct periodic refresh failed id=$subId", error)
+                Result.retry()
             }
-
-            // lastUpdated belongs to the successful downloader. Do not mark an
-            // enqueued service command as a successful refresh or replace this worker.
-            MessageHelper.sendMsg2SubscriptionService(
-                applicationContext,
-                SubscriptionUpdateMessage(AppConfig.MSG_SUB_UPDATE_START, true, listOf(subId))
-            )
-
-            return Result.success()
         }
     }
 }

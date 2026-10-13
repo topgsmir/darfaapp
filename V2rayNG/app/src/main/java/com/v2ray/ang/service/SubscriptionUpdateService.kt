@@ -16,8 +16,10 @@ import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.helper.NotificationHelper
+import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,11 +44,6 @@ class SubscriptionUpdateService : Service() {
     private val activeWorkers = Collections.synchronizedList(mutableListOf<RealPingWorkerService>())
 
     private val updateSemaphore = Semaphore(2)
-
-    override fun onCreate() {
-        super.onCreate()
-        CoreNativeManager.initCoreEnv(this)
-    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -75,7 +72,7 @@ class SubscriptionUpdateService : Service() {
         }
 
         when (message.key) {
-            AppConfig.MSG_SUB_UPDATE_START -> handleUpdateStart(message)
+            AppConfig.MSG_SUB_UPDATE_START, AppConfig.MSG_SUB_POSTPROCESS_START -> handleUpdateStart(message)
             AppConfig.MSG_SUB_UPDATE_CANCEL -> {
                 NotificationHelper.stopForeground(this)
                 stopSelf(startId)
@@ -97,10 +94,18 @@ class SubscriptionUpdateService : Service() {
             updateSemaphore.withPermit {
                 try {
                     message.subIds.forEach { subId ->
-                        updateSingle(subId, message.forcedUpdate)
+                        updateSingle(
+                            subId,
+                            subscriptionDownloadRequired(
+                                message,
+                                MmkvManager.decodeSettingsBool(AppConfig.PREF_UPDATE_SUBSCRIPTION, false)
+                            )
+                        )
                     }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (e: Exception) {
-                    LogUtil.e(AppConfig.TAG, "SubscriptionUpdateService update failed", e)
+                    LogUtil.e(AppConfig.TAG, "Subscription service mode=subscription phase=update ids=" + message.subIds.joinToString(), e)
                 } finally {
                     if (runningTasks.decrementAndGet() == 0 && activeWorkers.isEmpty()) {
                         NotificationHelper.stopForeground(this@SubscriptionUpdateService)
@@ -111,7 +116,7 @@ class SubscriptionUpdateService : Service() {
         }
     }
 
-    private suspend fun updateSingle(subId: String, forcedUpdate: Boolean) {
+    private suspend fun updateSingle(subId: String, downloadRequired: Boolean) {
         val subItem = MmkvManager.decodeSubscription(subId) ?: return
         if (!subItem.enabled || subItem.url.isEmpty()) {
             return
@@ -126,8 +131,11 @@ class SubscriptionUpdateService : Service() {
             content = getString(R.string.subscription_update_updating, subItem.remarks)
         )
 
-        if (forcedUpdate || MmkvManager.decodeSettingsBool(AppConfig.PREF_UPDATE_SUBSCRIPTION, false)) {
-            AngConfigManager.updateConfigViaSub(sub)
+        if (downloadRequired) {
+            val result = AngConfigManager.updateConfigViaSub(sub)
+            if (result.successCount > 0) {
+                MessageHelper.sendMsg2UI(this, AppConfig.MSG_SUB_UPDATED, subId)
+            }
         }
 
         if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false)) {
@@ -157,6 +165,8 @@ class SubscriptionUpdateService : Service() {
     }
 
     private suspend fun testSubscriptionServers(sub: SubscriptionCache) {
+        // Native test setup belongs to this service's IO scope, after foreground entry.
+        CoreNativeManager.initCoreEnv(this)
         val subId = sub.guid
         LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: starting test phase for ${sub.subscription.remarks}")
         showNotification(
@@ -221,3 +231,7 @@ class SubscriptionUpdateService : Service() {
         )
     }
 }
+
+/** Completed periodic downloads can request native tests but must never download twice. */
+internal fun subscriptionDownloadRequired(message: SubscriptionUpdateMessage, updateEnabled: Boolean): Boolean =
+    message.key != AppConfig.MSG_SUB_POSTPROCESS_START && (message.forcedUpdate || updateEnabled)

@@ -10,6 +10,7 @@ import com.v2ray.ang.enums.EConfigType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -20,6 +21,53 @@ import org.junit.Test
 import org.mockito.kotlin.*
 
 class MainQuickActionsTest {
+    @Test fun arrowMenuStartsWithFullListThenMciIrancellAndAllOperators() {
+        assertEquals(
+            listOf(OperatorFilter.ALL, OperatorFilter.MCI, OperatorFilter.IRANCELL, OperatorFilter.ALL_OPERATORS),
+            operatorMenuOptions().map { it.first }
+        )
+        assertEquals(4, operatorMenuOptions().map { it.first }.distinct().size)
+    }
+
+    // Same pinned coroutine-test boundary as the action-ordering test below.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun automaticRefreshEventReloadsOpenListWithoutChangingFilterOrSelectedGuid() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val store = ViewModelStore()
+        try {
+            val events = MutableSharedFlow<MainServiceEvent>(extraBufferCapacity = 1)
+            val source = mock<MainDataSource>()
+            whenever(source.mainServiceEvent).thenReturn(events)
+            whenever(source.getSelectedSubscriptionId()).thenReturn("sub")
+            whenever(source.getSelectServer()).thenReturn("old")
+            whenever(source.getSubscriptions()).thenReturn(
+                listOf(SubscriptionCache("sub", SubscriptionItem(remarks = "Subscription")))
+            )
+            whenever(source.getServerGuidList("sub")).thenReturn(listOf("old"))
+            val profile = ProfileItem.create(EConfigType.VLESS).apply {
+                remarks = "ایرانسل"; subscriptionId = "sub"
+            }
+            whenever(source.decodeServerConfig("old")).thenReturn(profile)
+            whenever(source.decodeServerConfig("new")).thenReturn(profile)
+            val vm = MainViewModel(mock<Application>(), source, dispatcher, dispatcher, dispatcher)
+            store.put("main", vm)
+            advanceUntilIdle()
+            vm.onAction(MainAction.SelectOperatorFilter(OperatorFilter.IRANCELL))
+            advanceUntilIdle()
+            assertEquals(listOf("old"), vm.serverGroupState("sub").value.servers.map { it.guid })
+            whenever(source.getServerGuidList("sub")).thenReturn(listOf("old", "new"))
+            events.emit(MainServiceEvent.SubscriptionUpdated("sub"))
+            advanceUntilIdle()
+            assertEquals(listOf("old", "new"), vm.serverGroupState("sub").value.servers.map { it.guid })
+            assertEquals("old", vm.uiState.value.selectedGuid)
+            assertEquals(OperatorFilter.IRANCELL, vm.uiState.value.operatorFilter)
+        } finally {
+            store.clear()
+            Dispatchers.resetMain()
+        }
+    }
+
     // The coroutine-test dispatcher is needed to assert debounce and action ordering
     // without real sleeps. Reevaluate this opt-in when its scheduling API is stable.
     @OptIn(ExperimentalCoroutinesApi::class)

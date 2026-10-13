@@ -577,4 +577,5 @@
     <string name="operator_full_list">完整清單</string>
     <string name="quick_ir" translatable="false">IR</string>
     <string name="quick_ping" translatable="false">P</string>
+    <string name="operator_filter_description">電信業者篩選</string>
 </resources>

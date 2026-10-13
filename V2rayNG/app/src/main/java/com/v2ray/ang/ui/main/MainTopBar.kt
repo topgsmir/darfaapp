@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.ui.compose.AppTopBar
@@ -31,6 +34,9 @@ import com.v2ray.ang.ui.compose.verticalScrollbar
 fun MainTopBar(
     isLoading: Boolean,
     ignoreSubscriptionDomainRestriction: Boolean,
+    iranDirectEnabled: Boolean,
+    operatorFilter: OperatorFilter,
+    isTesting: Boolean,
     showSearch: Boolean,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
@@ -50,6 +56,14 @@ fun MainTopBar(
 
     AppTopBar(
         title = stringResource(R.string.app_name),
+        titleContent = {
+            Text(
+                stringResource(R.string.app_name),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
         onBackClick = {},
         isLoading = isLoading,
         isSearchActive = showSearch,
@@ -70,6 +84,12 @@ fun MainTopBar(
         },
         actions = {
             if (!showSearch) {
+                MainQuickControls(
+                    iranDirectEnabled = iranDirectEnabled,
+                    operatorFilter = operatorFilter,
+                    isTesting = isTesting,
+                    onAction = onAction
+                )
                 IconButton(onClick = { onAction(MainAction.UpdateSubscriptions) }) {
                     Icon(
                         painterResource(R.drawable.ic_speed_24dp),
@@ -77,14 +97,9 @@ fun MainTopBar(
                     )
                 }
             }
-            if (!showSearch) {
-                IconButton(onClick = { onSearchToggle(true) }) {
-                    Icon(painterResource(R.drawable.ic_search_24dp), contentDescription = stringResource(R.string.acc_search))
-                }
-            }
             Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
-                IconButton(onClick = { showImportMenu = true }) {
-                    Icon(painterResource(R.drawable.ic_add_24dp), contentDescription = stringResource(R.string.acc_add))
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(painterResource(R.drawable.ic_more_vert_24dp), contentDescription = stringResource(R.string.acc_more))
                 }
                 DropdownMenu(
                     expanded = showImportMenu,
@@ -102,11 +117,6 @@ fun MainTopBar(
                         }
                     )
                 }
-            }
-            Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
-                IconButton(onClick = { showMenu = true }) {
-                    Icon(painterResource(R.drawable.ic_more_vert_24dp), contentDescription = stringResource(R.string.acc_more))
-                }
                 DropdownMenu(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false },
@@ -116,6 +126,18 @@ fun MainTopBar(
                         .heightIn(max = maxMenuHeight)
                         .verticalScrollbar(moreMenuScrollState)
                 ) {
+                    // Keep the main row compact with five 48dp targets; import and
+                    // search remain available here instead of squeezing the title.
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.acc_search)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_search_24dp), contentDescription = null) },
+                        onClick = { showMenu = false; onSearchToggle(true) }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.acc_add)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_add_24dp), contentDescription = null) },
+                        onClick = { showMenu = false; showImportMenu = true }
+                    )
                     MoreMenuContent(ignoreSubscriptionDomainRestriction) { action ->
                         showMenu = false
                         onMoreMenuAction(action)

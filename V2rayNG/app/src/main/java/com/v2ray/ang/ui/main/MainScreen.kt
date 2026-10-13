@@ -149,6 +149,9 @@ fun MainScreen(
                     MainTopBar(
                         isLoading = isLoading,
                         ignoreSubscriptionDomainRestriction = uiState.ignoreSubscriptionDomainRestriction,
+                        iranDirectEnabled = uiState.iranDirectEnabled,
+                        operatorFilter = uiState.operatorFilter,
+                        isTesting = uiState.isTesting,
                         showSearch = showSearch,
                         searchQuery = searchQuery,
                         onSearchQueryChange = { query: String ->
@@ -178,12 +181,6 @@ fun MainScreen(
                                 MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
                             }
                         }
-                    )
-                    MainQuickControls(
-                        iranDirectEnabled = uiState.iranDirectEnabled,
-                        operatorFilter = uiState.operatorFilter,
-                        isTesting = uiState.isTesting,
-                        onAction = onAction
                     )
                 }
             },

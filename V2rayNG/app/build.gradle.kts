@@ -86,8 +86,8 @@ android {
         applicationId = brandApplicationId
         minSdk = 24
         targetSdk = 37
-        versionCode = (project.findProperty("darfanetVersionCode") as? String)?.toInt() ?: 9
-        versionName = (project.findProperty("darfanetVersion") as? String)?.takeIf { it.isNotBlank() } ?: "1.3.0"
+        versionCode = (project.findProperty("darfanetVersionCode") as? String)?.toInt() ?: 10
+        versionName = (project.findProperty("darfanetVersion") as? String)?.takeIf { it.isNotBlank() } ?: "1.3.1"
         resValue("string", "app_name", androidString(brandName))
         resValue("string", "darfanet_bot", androidString("@$brandBot"))
 
