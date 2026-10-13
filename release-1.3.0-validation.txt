@@ -1,0 +1,40 @@
+Darfanet 1.3.0 validation, 2026-10-13
+Distribution: F-Droid, applicationId com.darfanet.app.fdroid, versionCode 5000900.
+Signed with the same release certificate as 1.2.0.
+
+Checks run:
+- Targeted JVM tests: OperatorFilterTest, MainQuickActionsTest, IranDirectRoutingTest, SubscriptionRefreshTest.
+- :app:testFdroidDebugUnitTest: 121 tests, zero failures, zero skips.
+- :app:compileFdroidDebugKotlin, :app:assembleFdroidDebug, :app:assembleFdroidRelease.
+- :app:lintVitalFdroidRelease passed as part of release assembly.
+- git diff --check.
+- APK signature verification and presence of libgojni.so, libhev-socks5-tunnel.so,
+  libhevsockstun.so for arm64-v8a, armeabi-v7a, x86, x86_64.
+- Branding script: different display name, application ID and JPEG logo generated an independent debug APK.
+- Samsung SM-G998B / Android 15: APK upgrade, popup, touchscreen operator filters,
+  empty filtered groups, real P test (a server returned about 239 ms), About version 1.3.0.
+- Android VPN UID ranges: all 89 selected apps installed; zero were routed through
+  the VPN when IR was enabled. Sepino confirmed excluded.
+- With manual per-app mode disabled, IR off put Sepino back into the VPN;
+  IR on restarted the service automatically. Manual app selections were retained.
+
+Not run:
+- Full :app:lintFdroidDebug: dependency resolution blocked for
+  androidx.test.ext:junit:1.3.0 and androidx.test.espresso:espresso-core:3.7.0.
+  Do not treat release lintVital as a full lint pass.
+- TalkBack spoken labels/focus order and keyboard/D-pad activation:
+  no accessibility/hardware-input session was configured on the owner's phone.
+  UIAutomator semantics were inspected, but are not a TalkBack substitute.
+- Dark/light x dynamic-color on/off x single/double-column interaction matrix,
+  activity recreation with the popup open, and large-font layout:
+  only the owner's current phone configuration was exercised.
+- Successful logins/transactions in every listed bank app and packet-level IP
+  attribution for every Iranian website: no customer accounts/test endpoints supplied.
+- Fifteen-minute periodic execution under screen-off/Doze, reboot and network handover:
+  JVM tests check the schedule, not Android's actual wall-clock execution.
+- Proxy-only/root runtime checks: this change targets Android VpnService app bypass;
+  those existing modes were not exercised on the non-rooted phone.
+
+Local test JVM was Java 25; JAVA_TOOL_OPTIONS=-Dnet.bytebuddy.experimental=true
+was used for the existing Mockito/Byte Buddy version. This does not change APK runtime behavior.
+No credentials, subscription links, device serials or private configuration were committed.

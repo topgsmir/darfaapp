@@ -81,7 +81,7 @@ fun MainDrawerContent(
                     // Darfanet: full-color circular logo, no dark-mode tint (tinting a photo logo
                     // would flatten it into a white disc)
                     Image(
-                        painter = painterResource(R.drawable.ic_darfanet_logo),
+                        painter = painterResource(R.drawable.brand_logo),
                         contentDescription = null,
                         modifier = Modifier.size(120.dp)
                     )

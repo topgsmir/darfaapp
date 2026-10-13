@@ -1,3 +1,10 @@
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import java.util.Properties
+import javax.imageio.ImageIO
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.file.DirectoryProperty
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,16 +12,84 @@ plugins {
     id("com.jaredsburrows.license")
 }
 
+val brandDefaults = Properties().apply {
+    rootProject.file("branding/default.properties").reader(Charsets.UTF_8).use { load(it) }
+}
+fun brandValue(key: String): String =
+    providers.gradleProperty("brand" + key.replaceFirstChar { it.uppercaseChar() })
+        .orElse(brandDefaults.getProperty(key)).get()
+val brandName = brandValue("name")
+val brandApplicationId = brandValue("applicationId")
+val brandFileName = brandValue("fileName")
+val brandBot = brandValue("bot").removePrefix("@")
+val brandLogo = rootProject.file(brandValue("logo"))
+require(brandName.isNotBlank() && brandName.none { it.isISOControl() })
+require(brandApplicationId.matches(Regex("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+")))
+require(brandFileName.matches(Regex("[A-Za-z0-9_-]+")))
+require(brandBot.matches(Regex("[A-Za-z0-9_]+")))
+fun androidString(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+val brandResources = layout.buildDirectory.dir("generated/branding/res")
+// Generated resources have build lifetime, not editable source ownership.
+abstract class GenerateBrandResources : DefaultTask() {
+    @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
+}
+val generateBrandResources = tasks.register<GenerateBrandResources>("generateBrandResources") {
+    outputDirectory.set(brandResources)
+    inputs.file(brandLogo)
+    inputs.property("format", 1)
+    outputs.dir(brandResources)
+    doLast {
+        val output = brandResources.get().asFile
+        val image = ImageIO.read(brandLogo) ?: error("Brand logo must be a readable PNG or JPEG")
+        val canvas = BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB)
+        val graphics = canvas.createGraphics()
+        try {
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+            val scale = minOf(512.0 / image.width, 512.0 / image.height)
+            val width = (image.width * scale).toInt().coerceAtLeast(1)
+            val height = (image.height * scale).toInt().coerceAtLeast(1)
+            graphics.drawImage(image, (512 - width) / 2, (512 - height) / 2, width, height, null)
+        } finally {
+            graphics.dispose()
+        }
+        val drawable = output.resolve("drawable-nodpi").apply { mkdirs() }
+        ImageIO.write(canvas, "png", drawable.resolve("brand_logo.png"))
+        val legacy = output.resolve("mipmap-xxxhdpi").apply { mkdirs() }
+        val legacyIcon = BufferedImage(192, 192, BufferedImage.TYPE_INT_ARGB)
+        val legacyGraphics = legacyIcon.createGraphics()
+        try {
+            legacyGraphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+            legacyGraphics.drawImage(canvas, 0, 0, 192, 192, null)
+        } finally {
+            legacyGraphics.dispose()
+        }
+        ImageIO.write(legacyIcon, "png", legacy.resolve("brand_launcher.png"))
+        output.resolve("mipmap-anydpi-v26").apply { mkdirs() }.resolve("brand_launcher.xml").writeText(
+            """<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+                <background android:drawable="@android:color/white"/>
+                <foreground><inset android:drawable="@drawable/brand_logo" android:inset="16%"/></foreground>
+            </adaptive-icon>""".trimIndent()
+        )
+    }
+}
+androidComponents.onVariants { variant ->
+    variant.sources.res?.addGeneratedSourceDirectory(generateBrandResources) { it.outputDirectory }
+}
+
 android {
     namespace = "com.v2ray.ang"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.darfanet.app"
+        applicationId = brandApplicationId
         minSdk = 24
         targetSdk = 37
-        versionCode = 8
-        versionName = (project.findProperty("darfanetVersion") as? String)?.takeIf { it.isNotBlank() } ?: "1.2.0"
+        versionCode = (project.findProperty("darfanetVersionCode") as? String)?.toInt() ?: 9
+        versionName = (project.findProperty("darfanetVersion") as? String)?.takeIf { it.isNotBlank() } ?: "1.3.0"
+        resValue("string", "app_name", androidString(brandName))
+        resValue("string", "darfanet_bot", androidString("@$brandBot"))
 
         val abiFilterList = (properties["ABI_FILTERS"] as? String)?.split(';')
         splits {
@@ -92,7 +167,7 @@ android {
                 .map { it as com.android.build.gradle.internal.api.ApkVariantOutputImpl }
                 .forEach { output ->
                     val abi = output.getFilter("ABI") ?: "universal"
-                    output.outputFileName = "Darfanet_${variant.versionName}-fdroid_${abi}.apk"
+                    output.outputFileName = "${brandFileName}_${variant.versionName}-fdroid_${abi}.apk"
                     if (versionCodes.containsKey(abi)) {
                         output.versionCodeOverride =
                             (100 * variant.versionCode + versionCodes[abi]!!).plus(5000000)
@@ -112,7 +187,7 @@ android {
                     else
                         "universal"
 
-                    output.outputFileName = "Darfanet_${variant.versionName}_${abi}.apk"
+                    output.outputFileName = "${brandFileName}_${variant.versionName}_${abi}.apk"
                     if (versionCodes.containsKey(abi)) {
                         output.versionCodeOverride =
                             (1000000 * versionCodes[abi]!!).plus(variant.versionCode)
@@ -206,5 +281,6 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     testImplementation(libs.org.mockito.mockito.inline)
     testImplementation(libs.mockito.kotlin)
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinxCoroutines.get()}")
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 }

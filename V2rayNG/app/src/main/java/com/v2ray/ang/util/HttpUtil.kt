@@ -1,5 +1,11 @@
 package com.v2ray.ang.util
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import com.v2ray.ang.AngApplication
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.LOOPBACK
 import com.v2ray.ang.BuildConfig
@@ -18,6 +24,8 @@ import java.net.Proxy
 import java.net.URI
 import java.net.URL
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicReference
 
 object HttpUtil {
 
@@ -147,10 +155,13 @@ object HttpUtil {
         var currentUrl = request.url
         var redirects = 0
         val maxRedirects = 3
+        val client = buildOkHttpClient(
+            request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword,
+            followRedirects = false, directNetwork = request.directNetwork
+        )
 
         while (redirects++ < maxRedirects) {
             if (currentUrl == null) continue
-            val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = false)
             val finalUserAgent = if (request.userAgent.isNullOrBlank()) {
                 "v2rayNG/${BuildConfig.VERSION_NAME}"
             } else {
@@ -167,14 +178,13 @@ object HttpUtil {
 
             val headersMap = JsonUtil.parseHeadersToMap(request.requestHeaders)
             for ((key, value) in headersMap) {
-                LogUtil.d(AppConfig.TAG, "Adding custom header: $key = $value")
                 try {
                     requestBuilder.header(key, value)
                 } catch (_: IllegalArgumentException) {
                 }
             }
 
-            if (request.httpPort != 0 && !request.proxyUsername.isNullOrBlank() && !request.proxyPassword.isNullOrBlank()) {
+            if (!request.directNetwork && request.httpPort != 0 && !request.proxyUsername.isNullOrBlank() && !request.proxyPassword.isNullOrBlank()) {
                 requestBuilder.header("Proxy-Authorization", Credentials.basic(request.proxyUsername, request.proxyPassword))
             }
 
@@ -224,7 +234,8 @@ object HttpUtil {
         httpPort: Int,
         proxyUsername: String?,
         proxyPassword: String?,
-        followRedirects: Boolean
+        followRedirects: Boolean,
+        directNetwork: Boolean = false
     ): OkHttpClient {
         val builder = OkHttpClient.Builder()
             .connectTimeout(timeout.toLong(), TimeUnit.MILLISECONDS)
@@ -232,7 +243,14 @@ object HttpUtil {
             .followRedirects(followRedirects)
             .followSslRedirects(followRedirects)
 
-        if (httpPort != 0) {
+        if (directNetwork) {
+            // A no-proxy client still follows the VPN default network. Bind BOTH sockets
+            // and DNS to a non-VPN network; never fall back to the tunnel on failure.
+            val network = requireDirectNetwork()
+            builder.proxy(Proxy.NO_PROXY)
+                .socketFactory(network.socketFactory)
+                .dns { hostname -> network.getAllByName(hostname).toList() }
+        } else if (httpPort != 0) {
             builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(LOOPBACK, httpPort)))
             if (!proxyUsername.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
                 builder.proxyAuthenticator { _, response ->
@@ -248,6 +266,46 @@ object HttpUtil {
         }
 
         return builder.build()
+    }
+
+    /** Request-scoped discovery, separate from the daemon's tunnel handover monitor. */
+    private fun requireDirectNetwork(): Network {
+        val connectivity = AngApplication.application
+            .getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        connectivity.activeNetwork?.let { network ->
+            val capabilities = connectivity.getNetworkCapabilities(network)
+            if (capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) == true &&
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            ) {
+                LogUtil.i(AppConfig.TAG, "Subscription direct network selected: $network (NOT_VPN)")
+                return network
+            }
+        }
+        val found = AtomicReference<Network?>()
+        val ready = CountDownLatch(1)
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                ) {
+                    found.compareAndSet(null, network)
+                    ready.countDown()
+                }
+            }
+        }
+        connectivity.registerNetworkCallback(request, callback)
+        try {
+            if (!ready.await(5, TimeUnit.SECONDS)) throw IOException("No direct network available")
+            val network = found.get() ?: throw IOException("Direct network unavailable")
+            LogUtil.i(AppConfig.TAG, "Subscription direct network selected: $network (NOT_VPN)")
+            return network
+        } finally {
+            connectivity.unregisterNetworkCallback(callback)
+        }
     }
 
     private fun resolveLocation(baseUrl: String, raw: String): String? {

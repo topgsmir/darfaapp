@@ -42,12 +42,12 @@ import java.util.regex.PatternSyntaxException
 
 class MainViewModel(
     application: Application,
-    private val dataSource: MainDataSource
+    private val dataSource: MainDataSource,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val preloadDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
 ) : BaseViewModel(application) {
 
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
-    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
-    private val preloadDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
 
     // ---------- UI state ----------
     private val _uiState = MutableStateFlow(
@@ -217,6 +217,10 @@ class MainViewModel(
             is MainAction.SelectServer -> updateSelectedGuid(action.guid)
             is MainAction.RemoveServer -> removeServerAndRefresh(action.guid)
             is MainAction.Search -> filterConfig(action.query)
+            is MainAction.SelectOperatorFilter -> {
+                _uiState.update { it.copy(operatorFilter = action.filter) }
+                refreshFilters()
+            }
             is MainAction.ImportBatchConfig -> importBatchConfig(action.configText)
             MainAction.LocateHandled -> consumeLocateTarget()
             is MainAction.ShareQRCode -> {
@@ -300,14 +304,16 @@ class MainViewModel(
     }
 
     private fun applyKeywordFilter(servers: List<ServersCache>): List<ServersCache> {
+        val operator = uiState.value.operatorFilter
+        val operatorServers = servers.filter { operator.matches(it.profile.remarks) }
         val keyword = keywordFilter.trim()
-        if (keyword.isEmpty()) return servers
+        if (keyword.isEmpty()) return operatorServers
         val regex = try {
             Regex(keyword, RegexOption.IGNORE_CASE)
         } catch (_: PatternSyntaxException) {
-            return servers
+            return operatorServers
         }
-        return servers.filter { cache ->
+        return operatorServers.filter { cache ->
             val profile = cache.profile
             profile.remarks.matchesPattern(regex, keyword) ||
                     profile.description.orEmpty().matchesPattern(regex, keyword) ||
@@ -316,8 +322,8 @@ class MainViewModel(
         }
     }
 
-    private fun updateGroupUi(groupId: String, servers: List<ServersCache>) {
-        val filteredServers = applyKeywordFilter(servers)
+    private suspend fun updateGroupUi(groupId: String, servers: List<ServersCache>) {
+        val filteredServers = withContext(defaultDispatcher) { applyKeywordFilter(servers) }
         mutableServerGroupState(groupId).value = ServerGroupUiState(
             servers = filteredServers,
             rows = buildServerRows(groupId, filteredServers)
@@ -603,7 +609,8 @@ class MainViewModel(
 
     private fun removeInvalidServerInternal(): Int {
         val visibleServersOnly =
-            uiState.value.selectedGroupId.isNotEmpty() || keywordFilter.isNotBlank()
+            uiState.value.selectedGroupId.isNotEmpty() || keywordFilter.isNotBlank() ||
+                uiState.value.operatorFilter != OperatorFilter.ALL
         return if (visibleServersOnly) {
             currentServers().sumOf { server ->
                 dataSource.removeInvalidServerByGuid(server.guid)
@@ -685,6 +692,10 @@ class MainViewModel(
     fun filterConfig(keyword: String) {
         if (keyword == keywordFilter) return
         keywordFilter = keyword
+        refreshFilters()
+    }
+
+    private fun refreshFilters() {
         filterJob?.cancel()
         filterJob = viewModelScope.launch(defaultDispatcher) {
             delay(300)
@@ -777,12 +788,19 @@ class MainViewModel(
         }
         viewModelScope.launch(ioDispatcher) {
             dataSource.clearAllTestDelayResults(serverGuids)
-            cacheMutex.withLock { groupDataCache.remove(groupId) }
+            cacheMutex.withLock {
+                groupDataCache[groupId]?.let { cached ->
+                    val testedGuids = serverGuids.toSet()
+                    groupDataCache[groupId] = cached.map { server ->
+                        if (server.guid in testedGuids) server.copy(testDelayMillis = 0L) else server
+                    }
+                }
+            }
             dataSource.sendMsg2TestService(
                 TestServiceMessage(
                     key = AppConfig.MSG_MEASURE_CONFIG_START,
                     subscriptionId = groupId,
-                    serverGuids = if (keywordFilter.isNotEmpty()) serverGuids else emptyList(),
+                    serverGuids = serverGuids,
                     onlyTcp = onlyTcp
                 )
             )

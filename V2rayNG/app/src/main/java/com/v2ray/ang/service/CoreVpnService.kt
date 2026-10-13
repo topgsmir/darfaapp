@@ -305,8 +305,13 @@ class CoreVpnService : VpnService(), ServiceControl {
         } else {
             apps.remove(selfPackageName)
             apps.removeAll(iranDirectApps)
-            // VpnService treats an empty allow-list as "all apps". Keep the list non-empty
-            // when the user's original selection contained only banking applications.
+            // When IR takes over every manually selected app, keep other traffic in
+            // the tunnel instead of installing a self-only allow-list (which bypasses all).
+            if (IranDirectRouting.useAutomaticExclusions(apps, iranDirectApps)) {
+                addDisallowedIfInstalled(selfPackageName)
+                iranDirectApps.forEach { addDisallowedIfInstalled(it, reportFailure = false) }
+                return
+            }
             if (apps.isEmpty()) apps.add(selfPackageName)
         }
 

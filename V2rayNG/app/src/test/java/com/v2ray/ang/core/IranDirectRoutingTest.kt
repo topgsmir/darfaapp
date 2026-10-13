@@ -10,6 +10,32 @@ import org.junit.Test
 
 class IranDirectRoutingTest {
     @Test
+    fun iranDnsUsesDirectRouteOnlyWhileEnabled() {
+        assertTrue(IranDirectRouting.dnsRules(false).isEmpty())
+        val rules = IranDirectRouting.dnsRules(true)
+        assertEquals(listOf(IranDirectRouting.IR_DOMAIN_RULE), rules.single().domain)
+        assertEquals(AppConfig.TAG_DIRECT, rules.single().outboundTag)
+    }
+    @Test
+    fun automaticBypassDoesNotTurnOtherTrafficIntoDirectTraffic() {
+        assertTrue(IranDirectRouting.useAutomaticExclusions(emptySet(), setOf("app.sepino")))
+        assertEquals(false, IranDirectRouting.useAutomaticExclusions(setOf("browser"), setOf("app.sepino")))
+        assertEquals(false, IranDirectRouting.useAutomaticExclusions(emptySet(), emptySet()))
+        assertEquals(false, IranDirectRouting.useAutomaticExclusions(setOf("browser"), emptySet()))
+    }
+    @Test
+    fun extractedPackagesAreCompleteAndPreserveExistingDefaults() {
+        assertEquals(89, selectedDirectApps.size)
+        assertTrue(IranDirectRouting.alwaysDirectPackages.containsAll(selectedDirectApps))
+        assertTrue("app.sepino" in selectedDirectApps)
+        assertTrue("com.ada.mbank.mehr" in selectedDirectApps)
+        assertTrue("ir.tejaratbank.totp.mobile.android" in selectedDirectApps)
+        assertTrue("com.aparat.filimo" in selectedDirectApps)
+        assertTrue("taxi.tap30.driver" in selectedDirectApps)
+        assertTrue("com.tosan.dara.maskan" in IranDirectRouting.alwaysDirectPackages)
+    }
+
+    @Test
     fun `recognizes Iranian banking labels and ignores unrelated apps`() {
         assertTrue(IranDirectRouting.isIranianBankLabel("همراه بانک ملی ایران"))
         assertTrue(IranDirectRouting.isIranianBankLabel("موبایل بانک كشاورزی"))
@@ -28,7 +54,7 @@ class IranDirectRoutingTest {
 
         IranDirectRouting.applyTo(routing)
 
-        assertEquals("IPIfNonMatch", routing.domainStrategy)
+        assertEquals("IPOnDemand", routing.domainStrategy)
         assertEquals(listOf(IranDirectRouting.IR_DOMAIN_RULE), routing.rules[0].domain)
         assertEquals(listOf(IranDirectRouting.IR_GEOIP_RULE), routing.rules[1].ip)
         assertEquals(AppConfig.TAG_DIRECT, routing.rules[0].outboundTag)
@@ -50,7 +76,7 @@ class IranDirectRoutingTest {
 
         val routing = config.getAsJsonObject("routing")
         val rules = routing.getAsJsonArray("rules")
-        assertEquals("IPIfNonMatch", routing.get("domainStrategy").asString)
+        assertEquals("IPOnDemand", routing.get("domainStrategy").asString)
         assertEquals(IranDirectRouting.IR_DOMAIN_RULE, rules[0].asJsonObject.getAsJsonArray("domain")[0].asString)
         assertEquals(IranDirectRouting.IR_GEOIP_RULE, rules[1].asJsonObject.getAsJsonArray("ip")[0].asString)
         assertEquals("proxy", rules[2].asJsonObject.get("outboundTag").asString)

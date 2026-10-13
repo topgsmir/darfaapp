@@ -28,6 +28,7 @@ data class MainUiState(
     val doubleColumnDisplay: Boolean = false,
     val ignoreSubscriptionDomainRestriction: Boolean = false,
     val iranDirectEnabled: Boolean = true,
+    val operatorFilter: OperatorFilter = OperatorFilter.ALL,
     val shareQRCodeBitmap: android.graphics.Bitmap? = null
 )
 
@@ -63,6 +64,7 @@ sealed interface MainAction {
     data class RemoveServer(val guid: String) : MainAction
     data class EditServer(val guid: String, val profile: com.v2ray.ang.dto.entities.ProfileItem) : MainAction
     data class Search(val query: String) : MainAction
+    data class SelectOperatorFilter(val filter: OperatorFilter) : MainAction
     data class ShareQRCode(val guid: String) : MainAction
     data class ShareClipboard(val guid: String) : MainAction
     data class ShareFullContent(val guid: String) : MainAction

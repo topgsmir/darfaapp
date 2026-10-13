@@ -14,7 +14,9 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        google()
+        google {
+            content { excludeGroupByRegex("org\\.jetbrains\\.kotlinx.*") }
+        }
         mavenCentral()
         maven { url = uri("https://jitpack.io") }
     }

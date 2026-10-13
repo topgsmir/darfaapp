@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">دارفانت</string>
     <string name="app_widget_name">PattNG</string>
     <string name="app_tile_name">PattNG</string>
     <string name="app_tile_first_use">Добавьте профиль в приложении перед использованием этой функции.</string>
@@ -289,8 +288,7 @@
     <string name="title_about_us">О нас</string>
     <string name="title_speed">Скорость</string>
     <string name="title_ignore_subscription_domain">Игнорировать</string>
-    <string name="darfanet_bot" translatable="false">@darfanet_bot</string>
-    <string name="darfanet_credit">Создано Darfanet, версия 1.2.0</string>
+    <string name="darfanet_credit">Создано %1$s, версия %2$s</string>
     <string name="toast_subscription_domain_required">Ссылка подписки должна использовать домен dl2.darfanet.com</string>
     <string name="title_source_code">Исходный код</string>
     <string name="title_oss_license">Лицензии открытого исходного кода</string>
@@ -573,4 +571,16 @@
     <string name="connection_test_empty_message">подробности отсутствуют</string>
     <string name="value_unknown">неизвестно</string>
 
+    <string name="iran_direct_title">Прямой доступ в Иране</string>
+    <string name="iran_direct_description">Иранские сайты и выбранные приложения работают без отключения VPN. Домены .ir, иранские IP и поддерживаемые приложения используют исходное соединение. Блокировка соединений без VPN в Android может помешать прямому доступу.</string>
+    <string name="iran_direct_on">Вкл.</string>
+    <string name="iran_direct_off">Выкл.</string>
+    <string name="quick_ping_description">Проверить реальную задержку серверов</string>
+    <string name="quick_ping_cancel">Отменить проверку задержки</string>
+    <string name="operator_mci">MCI</string>
+    <string name="operator_irancell">Irancell</string>
+    <string name="operator_all">Все операторы</string>
+    <string name="operator_full_list">Полный список</string>
+    <string name="quick_ir" translatable="false">IR</string>
+    <string name="quick_ping" translatable="false">P</string>
 </resources>

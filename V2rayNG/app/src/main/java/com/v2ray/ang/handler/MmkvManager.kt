@@ -678,6 +678,8 @@ object MmkvManager {
      * @param subItem The subscription item.
      */
     fun encodeSubscription(guid: String, subItem: SubscriptionItem) {
+        // Subscription links always refresh on Darfanet's fixed fifteen-minute schedule.
+        SubscriptionUpdater.enforceSchedule(subItem)
         val key = guid.ifBlank { Utils.getUuid() }
         subStorage.encode(key, JsonUtil.toJson(subItem))
 

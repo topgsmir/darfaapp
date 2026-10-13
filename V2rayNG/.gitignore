@@ -1,0 +1,2 @@
+# Kotlin's local build-session cache is not application source.
+.kotlin/

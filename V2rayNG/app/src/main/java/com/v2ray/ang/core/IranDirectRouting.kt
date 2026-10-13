@@ -5,6 +5,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.V2rayConfig
+import com.v2ray.ang.dto.CoreConfigContext
 import com.v2ray.ang.handler.MmkvManager
 
 /** Darfanet's opt-out routing for Iranian destinations and banking applications. */
@@ -46,7 +47,7 @@ object IranDirectRouting {
     )
 
     /** Package IDs selected by Darfanet for direct access on every installation. */
-    val alwaysDirectPackages: Set<String> = bankingPackages + setOf(
+    val alwaysDirectPackages: Set<String> = bankingPackages + selectedDirectApps + setOf(
         "app.sepino",
         "cab.snapp.driver",
         "cab.snapp.passenger",
@@ -110,8 +111,17 @@ object IranDirectRouting {
     fun isEnabled(): Boolean =
         MmkvManager.decodeSettingsBool(AppConfig.PREF_IRAN_DIRECT_ENABLED, true)
 
+    internal fun useAutomaticExclusions(allowedApps: Set<String>, directApps: Set<String>): Boolean =
+        allowedApps.isEmpty() && directApps.isNotEmpty()
+
+    internal fun dnsRules(enabled: Boolean): List<CoreConfigContext.RoutingDomainRule> =
+        if (enabled) listOf(
+            CoreConfigContext.RoutingDomainRule(listOf(IR_DOMAIN_RULE), AppConfig.TAG_DIRECT)
+        ) else emptyList()
+
     fun applyTo(routing: V2rayConfig.RoutingBean) {
-        routing.domainStrategy = "IPIfNonMatch"
+        // Resolve at the Iran IP rule before a user's catch-all proxy rule can match.
+        routing.domainStrategy = "IPOnDemand"
         routing.rules.addAll(
             0,
             listOf(
@@ -135,7 +145,7 @@ object IranDirectRouting {
             ?.takeIf { it.isJsonObject }
             ?.asJsonObject
             ?: JsonObject().also { config.add("routing", it) }
-        routing.addProperty("domainStrategy", "IPIfNonMatch")
+        routing.addProperty("domainStrategy", "IPOnDemand")
 
         val oldRules = routing.get("rules")
             ?.takeIf { it.isJsonArray }

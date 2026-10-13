@@ -1,6 +1,5 @@
 package com.v2ray.ang.handler
 
-import android.annotation.SuppressLint
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -13,11 +12,24 @@ import androidx.work.workDataOf
 import com.v2ray.ang.AngApplication
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.SubscriptionUpdateMessage
+import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.util.LogUtil
 import java.util.concurrent.TimeUnit
 
 object SubscriptionUpdater {
+    internal fun enforceSchedule(subscription: SubscriptionItem) {
+        if (subscription.url.isNotBlank()) {
+            subscription.autoUpdate = true
+            subscription.updateInterval = AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES
+        }
+    }
+
+    internal fun initialDelayMillis(lastUpdated: Long, now: Long, replacing: Boolean): Long {
+        val interval = AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES * 60_000L
+        val remaining = if (lastUpdated <= 0L) 0L else (lastUpdated + interval - now).coerceIn(0L, interval)
+        return if (replacing) maxOf(5_000L, remaining) else remaining
+    }
 
     // -------------------------------------------------------------------------
     // Public API — the only methods external callers should ever use
@@ -26,7 +38,7 @@ object SubscriptionUpdater {
     /**
      * Sync all subscription tasks with current settings.
      *
-     * Startup/boot callers should use the default mode so existing periodic work is kept.
+     * Startup/boot updates parameters while preserving the existing periodic cadence.
      * Use forceReschedule=true only when the next run time needs to be recalculated from
      * the latest persisted subscription state (for example after a manual refresh).
      * Call from: MainActivity.onCreate(), BootReceiver.onReceive().
@@ -39,11 +51,11 @@ object SubscriptionUpdater {
             if (forceReschedule) {
                 ExistingPeriodicWorkPolicy.REPLACE
             } else {
-                ExistingPeriodicWorkPolicy.KEEP
+                ExistingPeriodicWorkPolicy.UPDATE
             }
 
         MmkvManager.decodeSubscriptions()
-            .filter { it.subscription.autoUpdate && it.subscription.url.isNotEmpty() }
+            .filter { it.subscription.url.isNotBlank() }
             .forEach { sub ->
                 scheduleOne(
                     context = context,
@@ -102,36 +114,20 @@ object SubscriptionUpdater {
     ) {
         val subItem = MmkvManager.decodeSubscription(subId) ?: return
         val rw = RemoteWorkManager.getInstance(context)
-        if (!subItem.autoUpdate) {
+        if (subItem.url.isBlank()) {
             cancelOne(context, subId)
-            LogUtil.d(AppConfig.TAG, "SubscriptionUpdater: cancelled task for ${subItem.remarks}")
+            LogUtil.i(AppConfig.TAG, "SubscriptionUpdater: empty URL for $subId, cancelled")
             return
         }
 
-        if (subItem.url.isEmpty()) {
-            LogUtil.i(AppConfig.TAG, "SubscriptionUpdater: url isEmpty for ${subItem.remarks}, skip")
-            return
-        }
-
-        val intervalMinutes = maxOf(
-            AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES,
-            subItem.updateInterval
-        )
+        val intervalMinutes = AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES
 
         // Base initial delay on the last successful update time persisted in subscription.
-        val lastUpdated = subItem.lastUpdated
-        val intervalMillis = intervalMinutes * 60 * 1000L
-        val now = System.currentTimeMillis()
-        var initialDelayMillis = if (lastUpdated <= 0L) {
-            0L
-        } else {
-            maxOf(0L, lastUpdated + intervalMillis - now)
-        }
-
-        // Add a small floor to initial delay to prevent rapid rescheduling loops.
-        if (existingWorkPolicy == ExistingPeriodicWorkPolicy.REPLACE && initialDelayMillis < 5000L) {
-            initialDelayMillis = 5000L
-        }
+        val initialDelayMillis = initialDelayMillis(
+            subItem.lastUpdated,
+            System.currentTimeMillis(),
+            existingWorkPolicy == ExistingPeriodicWorkPolicy.REPLACE
+        )
 
         val request = PeriodicWorkRequestBuilder<UpdateTask>(intervalMinutes, TimeUnit.MINUTES)
             .setConstraints(
@@ -166,7 +162,6 @@ object SubscriptionUpdater {
     class UpdateTask(context: Context, params: WorkerParameters) :
         CoroutineWorker(context, params) {
 
-        @SuppressLint("MissingPermission")
         override suspend fun doWork(): Result {
             val subId = inputData.getString(KEY_SUB_ID)
             LogUtil.i(AppConfig.TAG, "SubscriptionUpdater update starting via Service: $subId")
@@ -176,8 +171,8 @@ object SubscriptionUpdater {
                 return Result.success()
             }
 
-            updateLastUpdatedAndReschedule(applicationContext, subId)
-
+            // lastUpdated belongs to the successful downloader. Do not mark an
+            // enqueued service command as a successful refresh or replace this worker.
             MessageHelper.sendMsg2SubscriptionService(
                 applicationContext,
                 SubscriptionUpdateMessage(AppConfig.MSG_SUB_UPDATE_START, true, listOf(subId))

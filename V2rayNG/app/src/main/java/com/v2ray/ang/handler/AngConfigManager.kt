@@ -501,43 +501,10 @@ object AngConfigManager {
                     return SubscriptionUpdateResult(failureCount = 1)
                 }
             }
-            LogUtil.i(AppConfig.TAG, url)
-            val userAgent = it.subscription.userAgent
-            val requestHeaders = it.subscription.requestHeaders
-            val proxyUsername = SettingsManager.getSocksUsername()
-            val proxyPassword = SettingsManager.getSocksPassword()
-
-            var configText = try {
-                val httpPort = SettingsManager.getHttpPort()
-                HttpUtil.getUrlContentWithUserAgent(
-                    UrlContentRequest(
-                        url = url,
-                        userAgent = userAgent,
-                        requestHeaders = requestHeaders,
-                        timeout = 15000,
-                        httpPort = httpPort,
-                        proxyUsername = proxyUsername,
-                        proxyPassword = proxyPassword
-                    )
-                )
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.ANG_PACKAGE, "Update subscription: proxy not ready or other error", e)
-                ""
-            }
-            if (configText.isEmpty()) {
-                configText = try {
-                    HttpUtil.getUrlContentWithUserAgent(
-                        UrlContentRequest(
-                            url = url,
-                            userAgent = userAgent,
-                            requestHeaders = requestHeaders
-                        )
-                    )
-                } catch (e: Exception) {
-                    LogUtil.e(AppConfig.TAG, "Update subscription: Failed to get URL content with user agent", e)
-                    ""
-                }
-            }
+            LogUtil.i(AppConfig.TAG, "Direct subscription refresh: ${it.guid}")
+            val configText = HttpUtil.getUrlContentWithUserAgent(
+                subscriptionDownloadRequest(url, it.subscription)
+            )
             if (configText.isEmpty()) {
                 return SubscriptionUpdateResult(failureCount = 1)
             }
@@ -560,6 +527,15 @@ object AngConfigManager {
             return SubscriptionUpdateResult(failureCount = 1)
         }
     }
+
+    /** All subscription downloads, manual and periodic, bypass the VPN network. */
+    internal fun subscriptionDownloadRequest(url: String, subscription: SubscriptionItem) =
+        UrlContentRequest(
+            url = url,
+            userAgent = subscription.userAgent,
+            requestHeaders = subscription.requestHeaders,
+            directNetwork = true
+        )
 
     /**
      * Removes invalid server configurations for a subscription.

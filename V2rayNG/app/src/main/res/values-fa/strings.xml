@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">دارفانت</string>
     <string name="app_widget_name">تعویض</string>
     <string name="app_tile_name">تعویض</string>
     <string name="app_tile_first_use">برای اولین استفاده از این قابلیت، لطفاً ابتدا از داخل برنامه یک سرور اضافه کنید</string>
@@ -289,8 +288,7 @@
     <string name="title_about_us">درباره ما</string>
     <string name="title_speed">سرعت</string>
     <string name="title_ignore_subscription_domain">نادیده گرفتن</string>
-    <string name="darfanet_bot" translatable="false">@darfanet_bot</string>
-    <string name="darfanet_credit">ساخته شده توسط دارفانت ورژن 1.2.0</string>
+    <string name="darfanet_credit">ساخته شده توسط %1$s ورژن %2$s</string>
     <string name="toast_subscription_domain_required">لینک اشتراک باید از دامنه dl2.darfanet.com باشد</string>
     <string name="title_source_code">کد منبع</string>
     <string name="title_oss_license">مجوز های منبع باز</string>
@@ -569,4 +567,16 @@
     <string name="connection_test_empty_message">جزئیاتی در دسترس نیست</string>
     <string name="value_unknown">ناشناخته</string>
 
+    <string name="iran_direct_title">دسترسی مستقیم ایران</string>
+    <string name="iran_direct_description">ورود به برنامه‌ها و سایت‌های ایرانی بدون نیاز به خاموش کردن وی پی ان. با روشن بودن این گزینه، سایت‌های .ir، آی‌پی‌های ایران و برنامه‌های پشتیبانی‌شده با اینترنت و آی‌پی اصلی شما باز می‌شوند. حالت «مسدود کردن اتصال بدون VPN» در اندروید باید خاموش باشد.</string>
+    <string name="iran_direct_on">روشن</string>
+    <string name="iran_direct_off">خاموش</string>
+    <string name="quick_ping_description">تست پینگ واقعی سرورها</string>
+    <string name="quick_ping_cancel">لغو تست پینگ</string>
+    <string name="operator_mci">همراه اول</string>
+    <string name="operator_irancell">ایرانسل</string>
+    <string name="operator_all">همه اپراتورها</string>
+    <string name="operator_full_list">کل لیست</string>
+    <string name="quick_ir" translatable="false">IR</string>
+    <string name="quick_ping" translatable="false">P</string>
 </resources>

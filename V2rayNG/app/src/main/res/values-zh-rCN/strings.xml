@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">دارفانت</string>
     <string name="app_widget_name">开关</string>
     <string name="app_tile_name">开关</string>
     <string name="app_tile_first_use">初次使用此功能请先用 APP 添加配置</string>
@@ -289,8 +288,7 @@
     <string name="title_about_us">关于我们</string>
     <string name="title_speed">速度</string>
     <string name="title_ignore_subscription_domain">忽略</string>
-    <string name="darfanet_bot" translatable="false">@darfanet_bot</string>
-    <string name="darfanet_credit">由 Darfanet 制作，版本 1.2.0</string>
+    <string name="darfanet_credit">由 %1$s 制作，版本 %2$s</string>
     <string name="toast_subscription_domain_required">订阅链接必须使用 dl2.darfanet.com 域名</string>
     <string name="title_source_code">源代码</string>
     <string name="title_oss_license">开源许可证</string>
@@ -567,4 +565,16 @@
     <string name="connection_test_empty_message">无详细信息</string>
     <string name="value_unknown">未知</string>
 
+    <string name="iran_direct_title">伊朗直连</string>
+    <string name="iran_direct_description">无需关闭 VPN 即可使用伊朗网站和指定应用。开启后，.ir 域名、伊朗 IP 和支持的应用使用原始网络。Android 的 VPN 锁定可能阻止直连。</string>
+    <string name="iran_direct_on">开启</string>
+    <string name="iran_direct_off">关闭</string>
+    <string name="quick_ping_description">测试服务器真实延迟</string>
+    <string name="quick_ping_cancel">取消延迟测试</string>
+    <string name="operator_mci">MCI</string>
+    <string name="operator_irancell">Irancell</string>
+    <string name="operator_all">所有运营商</string>
+    <string name="operator_full_list">完整列表</string>
+    <string name="quick_ir" translatable="false">IR</string>
+    <string name="quick_ping" translatable="false">P</string>
 </resources>
